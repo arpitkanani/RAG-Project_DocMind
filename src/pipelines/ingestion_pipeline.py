@@ -69,6 +69,16 @@ class IngestionPipeline:
             chunks_iter = self.splitter.lazy_split(docs_iter)
             logging.info("Started chunking stream")
 
+            captured_chunks = []
+            def _capturing_chunks(stream):
+                for chunk in stream:
+                    if len(captured_chunks) < 400:
+                        captured_chunks.append({
+                            "content": chunk.page_content,
+                            "metadata": chunk.metadata or {},
+                        })
+                    yield chunk
+
             vs = VectorStore(collection_name=collection_name)
 
             if clear_existing:
@@ -82,7 +92,7 @@ class IngestionPipeline:
                     progress_callback(count)
 
             try:
-                vs.add_documents(chunks_iter, on_retry=on_retry, progress_callback=wrapped_progress)
+                vs.add_documents(_capturing_chunks(chunks_iter), on_retry=on_retry, progress_callback=wrapped_progress)
             except Exception:
                 # Ingestion failed partway through -- don't leave a partially
                 # populated, orphaned collection behind. Best-effort cleanup;
@@ -117,6 +127,7 @@ class IngestionPipeline:
                 "collection_name": collection_name,
                 "documents_loaded": 1, # Streamed
                 "chunks_stored":   chunks_count[0],
+                "chunks_data":     captured_chunks,
                 "is_youtube":      is_youtube_url(source)
             }
 

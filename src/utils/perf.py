@@ -37,9 +37,12 @@ def is_rag_cold() -> int:
 
 
 @contextmanager
-def capture_rag_perf():
+def capture_rag_perf(trace_id: Optional[str] = None):
     """Captures granular sub-step timings for RAG retrieval."""
     stats = {
+        "trace_id": trace_id or "",
+        "qdrant_client_init_ms": 0.0,
+        "dim_check_ms": 0.0,
         "collection_exists_check_ms": 0.0,
         "query_variants_build_ms": 0.0,
         "emb_calls": 0,
@@ -47,8 +50,13 @@ def capture_rag_perf():
         "emb_provider": "unknown",
         "emb_model": "unknown",
         "emb_batched": 0,
+        "emb_cache_hit": 0,
+        "rag_cache_hit": 0,
         "qdrant_calls": 0,
         "qdrant_ms": [],
+        "variant_count": 0,
+        "candidate_count": 0,
+        "final_count": 0,
         "rerank_ms": 0.0,
         "merge_and_format_ms": 0.0,
         "total_rag_ms": 0.0,
@@ -65,7 +73,21 @@ def get_rag_perf() -> Optional[dict]:
     return _rag_perf_collector.get()
 
 
-def record_rag_embedding(dur_ms: float, count: int, provider: str, model: str, batched: int):
+def record_rag_dim_check(dur_ms: float):
+    collector = _rag_perf_collector.get()
+    if collector is not None:
+        collector["dim_check_ms"] = round(collector.get("dim_check_ms", 0.0) + dur_ms, 1)
+
+
+def record_rag_counts(variants: int, candidates: int, final: int):
+    collector = _rag_perf_collector.get()
+    if collector is not None:
+        collector["variant_count"] = variants
+        collector["candidate_count"] = candidates
+        collector["final_count"] = final
+
+
+def record_rag_embedding(dur_ms: float, count: int, provider: str, model: str, batched: int, cache_hit: int = 0):
     collector = _rag_perf_collector.get()
     if collector is not None:
         collector["emb_calls"] += 1
@@ -73,6 +95,8 @@ def record_rag_embedding(dur_ms: float, count: int, provider: str, model: str, b
         collector["emb_provider"] = provider
         collector["emb_model"] = model
         collector["emb_batched"] = batched
+        if cache_hit:
+            collector["emb_cache_hit"] = 1
 
 
 def record_rag_qdrant(dur_ms: float):

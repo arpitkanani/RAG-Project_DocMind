@@ -159,12 +159,9 @@ async function initApp() {
     showToast("UI initialization warning: " + (err.message || err), "error");
   }
 
-  // Phase 2: Session Bootstrap & Workspace Restoration
+  // Phase 2: Session Bootstrap & Workspace Restoration (WebSocket connects lazily on conversation start)
   try {
-    const success = await ensureSessionAndBoot();
-    if (success) {
-      connectWebSocket();
-    }
+    await ensureSessionAndBoot();
     console.log("[DocuVortex] ✅ Workspace boot complete. Authenticated session active.");
     if (window.__reportTelemetry) {
       window.__reportTelemetry({ type: "info", message: "ensureSessionAndBoot() completed successfully" });
@@ -689,6 +686,9 @@ function bindUI() {
         e.preventDefault();
         sendMessage();
       }
+    });
+    safeOn("queryInput", "focus", () => {
+      connectWebSocket();
     });
     safeOn("queryInput", "input", function () {
       autoResize.call(this);
@@ -1444,6 +1444,7 @@ async function removeSource(collection) {
 // ═══════════════════════════════════════════════════════════════════
 
 let _wsFailCount = 0;
+let _isWsUnloading = false;
 
 function connectWebSocket() {
   if (_chatWs && (_chatWs.readyState === WebSocket.OPEN || _chatWs.readyState === WebSocket.CONNECTING)) {
@@ -1485,6 +1486,9 @@ function connectWebSocket() {
     _chatWs.onmessage = (e) => {
       try {
         const eventData = JSON.parse(e.data);
+        if (eventData.type === "ping" || eventData.type === "pong") {
+          return;
+        }
         handleIncomingStreamEvent(eventData);
       } catch (err) {
         console.warn("[DocuVortex] Failed to parse WebSocket message:", err, e.data);
@@ -1495,7 +1499,35 @@ function connectWebSocket() {
       if (_wsPingInterval) clearInterval(_wsPingInterval);
       _chatWs = null;
       _wsFailCount++;
-      if (event.code !== 1000 && event.code !== 4401 && _wsFailCount <= 3 && !_wsReconnectTimer) {
+
+      // Clean up in-flight streams to avoid infinite processing spinner
+      Object.keys(activeStreams).forEach((sid) => {
+        const s = activeStreams[sid];
+        if (s && s.inFlight && !s.isCompleted) {
+          _clearStreamSafetyTimer(sid);
+          s.isCompleted = true;
+          s.inFlight = false;
+          if (workspaceState.sessionId === sid) {
+            const row = el("activeStreamRow");
+            if (row) {
+              const badge = row.querySelector("#currentToolBadge");
+              if (badge) badge.remove();
+              if (!s.streamedText) row.remove();
+            }
+            conversationState.isLoading = false;
+            updateSendButton();
+            showToast("Connection to DocuVortex server was interrupted. Please send your query again.", "warn", 4500);
+          }
+        }
+      });
+      updateSidebarGeneratingBadges();
+
+      if (event.code === 1013) {
+        showToast("Live WebSocket capacity reached (5/5). Seamlessly continuing via HTTP stream.", "warn", 5000);
+        return;
+      }
+
+      if (!_isWsUnloading && event.code !== 1000 && event.code !== 4401 && event.code !== 1013 && _wsFailCount <= 3 && !_wsReconnectTimer) {
         _wsReconnectTimer = setTimeout(() => {
           _wsReconnectTimer = null;
           connectWebSocket();
@@ -1509,6 +1541,58 @@ function connectWebSocket() {
   } catch (err) {
     console.warn("[DocuVortex] WebSocket initialization failed, using HTTP SSE fallback:", err);
   }
+}
+
+function _closeAppWsOnLeave() {
+  _isWsUnloading = true;
+  if (_wsReconnectTimer) {
+    clearTimeout(_wsReconnectTimer);
+    _wsReconnectTimer = null;
+  }
+  if (_wsPingInterval) {
+    clearInterval(_wsPingInterval);
+    _wsPingInterval = null;
+  }
+  if (_chatWs) {
+    try {
+      _chatWs.close(1000, "User left page");
+    } catch (_) {}
+  }
+}
+window.addEventListener("beforeunload", _closeAppWsOnLeave);
+window.addEventListener("pagehide", _closeAppWsOnLeave);
+
+const _streamSafetyTimers = {};
+
+function _clearStreamSafetyTimer(sid) {
+  if (_streamSafetyTimers[sid]) {
+    clearTimeout(_streamSafetyTimers[sid]);
+    delete _streamSafetyTimers[sid];
+  }
+}
+
+function _startStreamSafetyTimer(sid) {
+  _clearStreamSafetyTimer(sid);
+  _streamSafetyTimers[sid] = setTimeout(() => {
+    _clearStreamSafetyTimer(sid);
+    const s = activeStreams[sid];
+    if (s && !s.isCompleted) {
+      s.isCompleted = true;
+      s.inFlight = false;
+      if (workspaceState.sessionId === sid) {
+        const row = el("activeStreamRow");
+        if (row) {
+          const badge = row.querySelector("#currentToolBadge");
+          if (badge) badge.remove();
+          if (!s.streamedText) row.remove();
+        }
+        conversationState.isLoading = false;
+        updateSendButton();
+        showToast("Generation timed out. Please try asking your question again.", "warn", 5000);
+      }
+      updateSidebarGeneratingBadges();
+    }
+  }, 45000);
 }
 
 function attachActiveStreamUI(sessionId) {
@@ -1713,8 +1797,21 @@ function handleActiveStreamErrorUI(sessionId, errData) {
   if (workspaceState.sessionId !== sessionId) return;
   const stream = activeStreams[sessionId];
   const row = el("activeStreamRow");
-  if (row && (!stream || !stream.streamedText)) {
-    row.remove();
+  if (row) {
+    const badge = row.querySelector("#currentToolBadge");
+    if (badge) badge.remove();
+    if (!stream || !stream.streamedText) {
+      row.remove();
+    }
+  }
+
+  if (errData?.error_code && String(errData.error_code).startsWith("llm_rate_limit")) {
+    showToast(
+      errData.message || "We're experiencing high demand right now. Please wait about a minute and try again.",
+      "error",
+      6500
+    );
+    return;
   }
   if (errData?.error_code === "embedding_unavailable") {
     showToast("The embedding model is unavailable. You can switch the embedding model in Settings.", "error");
@@ -1931,6 +2028,7 @@ function handleIncomingStreamEvent(event) {
       renderClarificationUI(sid, event);
     }
   } else if (event.type === "done") {
+    _clearStreamSafetyTimer(sid);
     stream.isCompleted = true;
     stream.inFlight = false;
     stream.finalAnswer = event.final_answer || stream.streamedText;
@@ -1948,6 +2046,7 @@ function handleIncomingStreamEvent(event) {
       loadSessions().catch(() => {});
     }
   } else if (event.type === "error") {
+    _clearStreamSafetyTimer(sid);
     stream.isCompleted = true;
     stream.inFlight = false;
     stream.error = event;
@@ -2062,18 +2161,22 @@ async function sendMessage() {
     collection_names: scopedCollectionNames,
   };
 
-  // 1. Try sending over WebSocket if open
+  // 1. Try sending over WebSocket if open; otherwise connect lazily for subsequent turns and stream via SSE
   if (_chatWs && _chatWs.readyState === WebSocket.OPEN) {
     try {
+      _startStreamSafetyTimer(sid);
       _chatWs.send(JSON.stringify({ action: "query", ...payload }));
       return;
     } catch (wsErr) {
       console.warn("[DocuVortex] WS send error, falling back to SSE:", wsErr);
     }
+  } else {
+    connectWebSocket();
   }
 
   // 2. Fallback to SSE streamQueryAnswer
   try {
+    _startStreamSafetyTimer(sid);
     await streamQueryAnswer(
       API.query,
       payload,
@@ -2090,8 +2193,10 @@ async function sendMessage() {
       }
     );
   } catch (err) {
+    _clearStreamSafetyTimer(sid);
     handleIncomingStreamEvent({ type: "error", error_code: "server_error", message: "Server is down. Please try again.", session_id: sid });
   } finally {
+    _clearStreamSafetyTimer(sid);
     if (workspaceState.sessionId === sid) {
       conversationState.isLoading = false;
       updateSendButton();

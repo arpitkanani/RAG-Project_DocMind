@@ -8,6 +8,7 @@
   /* 30% Forest Charcoal */
   --forest-charcoal: #29352D;
   --forest-secondary: #364239;
+  --forest-green-hover: #244837;
   --text-primary: #252923;
   --text-muted: #77796F;
   --border-warm: #E5E1D8;
@@ -125,7 +126,7 @@ input[type="number"] {
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;

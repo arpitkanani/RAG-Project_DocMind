@@ -70,6 +70,14 @@ memory:
   summary_batch_threshold: 10
 
 business_bot:
+  llm:
+    groq_models:
+      - "openai/gpt-oss-20b"
+      - "openai/gpt-oss-120b"
+      - "qwen/qwen3.8-27b"
+      - "openai/gpt-oss-safeguard-20b"
+    max_tokens: 900
+    temperature: 0.1
   brochure:
     max_file_size_mb: 30
     max_files_count: 5

@@ -12,6 +12,7 @@
   --forest-charcoal-dark: #1E2721;
   --forest-charcoal-light: #3D4D42;
   --forest-charcoal-muted: #677369;
+  --forest-green-hover: #244837;
   --terracotta: #BC704F;
   --terracotta-hover: #A55D3E;
   --border-warm: #E5E1D8;
@@ -225,7 +226,7 @@ button {
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;
@@ -1533,7 +1534,7 @@ body.sidebar-collapsed .sidebar-toggle-btn,
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;

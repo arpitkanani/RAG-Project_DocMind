@@ -66,8 +66,16 @@ def _get_gemini_flash():
                 except Exception:
                     pass
 
-        if google_api_key and not google_api_key.startswith("AQ."):
-            for m in ["gemini-2.5-flash", "gemini-1.5-flash"]:
+        if google_api_key:
+            for m in [
+                "gemini-3.5-flash-lite",
+                "gemini-3.1-flash-lite",
+                "gemini-3.6-flash",
+                "gemini-3.8-flash",
+                "gemini-3-flash-preview",
+                "gemma-4-26b-a4b-it",
+                "gemini-4-hydrogen",
+            ]:
                 try:
                     instances.append(
                         ChatGoogleGenerativeAI(
@@ -75,7 +83,7 @@ def _get_gemini_flash():
                             temperature=0,
                             google_api_key=google_api_key,
                             max_output_tokens=1024,
-                            timeout=2.5,
+                            timeout=5.0,
                             max_retries=0,
                         )
                     )

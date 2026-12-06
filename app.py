@@ -9,6 +9,8 @@ if sys.platform == "win32":
 import certifi
 os.environ["SSL_CERT_FILE"] = certifi.where()
 
+os.environ.setdefault("TF_USE_LEGACY_KERAS", "1")
+os.environ.setdefault("TF_ENABLE_ONEDNN_OPTS", "0")
 os.environ.setdefault("USE_TF", "0")
 os.environ.setdefault("USE_TORCH", "1")
 os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
@@ -99,7 +101,7 @@ def _get_checkpointer_conn_uri() -> str:
 
 
 async def _run_data_retention_cleanup():
-    """Wipes chat and uploaded document records after 7 days of inactivity."""
+    """Wipes chat, uploaded document records, and demo bots after inactivity window."""
     while True:
         try:
             # Sleep 24 hours between cleanups
@@ -111,6 +113,25 @@ async def _run_data_retention_cleanup():
                 users = cur.fetchall()
             for u in users:
                 await MemoryManager.aprune_expired_sessions(user_id=str(u["id"]))
+
+            # Clean up demo bots older than 30 days and purge their Qdrant collections
+            try:
+                with get_db_cursor(commit=True) as cur:
+                    cur.execute("SELECT bot_id FROM deployed_bots WHERE created_at < (now() - interval '30 days');")
+                    expired_bots = [r["bot_id"] for r in cur.fetchall()]
+                    if expired_bots:
+                        cur.execute("DELETE FROM deployed_bots WHERE bot_id = ANY(%s);", (expired_bots,))
+                        from src.components.vector_store import VectorStore
+                        vs = VectorStore()
+                        for b_id in expired_bots:
+                            try:
+                                vs.client.delete_collection(f"biz_{b_id}")
+                            except Exception:
+                                pass
+                        logging.info("Cleaned up %d expired 30-day demo bot(s) and collections.", len(expired_bots))
+            except Exception as bot_clean_err:
+                logging.debug("Bot 30-day retention cleanup note: %s", bot_clean_err)
+
         except asyncio.CancelledError:
             break
         except Exception as e:
@@ -120,6 +141,17 @@ async def _run_data_retention_cleanup():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # -1. Startup Security Validation: Ensure critical environment variables exist and are secure
+    is_prod = os.getenv("ENV", "dev").lower() not in ("dev", "development")
+    sec_key = (os.getenv("SECRET_KEY") or "").strip()
+    if is_prod:
+        if not sec_key or len(sec_key) < 32 or "docuvortex_fallback" in sec_key:
+            raise RuntimeError(
+                "FATAL: Insecure or missing SECRET_KEY in production. Must be at least 32 characters long."
+            )
+    elif not sec_key:
+        logging.warning("⚠️ SECRET_KEY not configured in .env; falling back to local development key.")
+
     # 0. Clean up any leftover temporary session files in root (*.ses, :memory:.ses, etc.)
     try:
         for fname in os.listdir("."):
@@ -140,15 +172,16 @@ async def lifespan(app: FastAPI):
             log_files.sort(key=lambda x: os.path.getmtime(os.path.join("logs", x)), reverse=True)
             shutil.copyfile(os.path.join("logs", log_files[0]), "logs/latest_scan.log")
             logging.info("Copied most recent log %s to logs/latest_scan.log", log_files[0])
-        try:
-            for js_f in ["templates/static/js/app_new.js", "templates/static/js/landing.js"]:
-                res = subprocess.run(["node", "-c", js_f], capture_output=True, text=True)
-                if res.returncode != 0:
-                    logging.error("❌ JS SYNTAX ERROR in %s:\n%s", js_f, res.stderr)
-                else:
-                    logging.info("✅ %s syntax check passed cleanly.", js_f)
-        except Exception as e:
-            logging.info("Node syntax validator note: %s", e)
+        if not is_prod:
+            try:
+                for js_f in ["templates/static/js/app_new.js", "templates/static/js/landing.js"]:
+                    res = subprocess.run(["node", "-c", js_f], capture_output=True, text=True)
+                    if res.returncode != 0:
+                        logging.error("❌ JS SYNTAX ERROR in %s:\n%s", js_f, res.stderr)
+                    else:
+                        logging.info("✅ %s syntax check passed cleanly.", js_f)
+            except Exception as e:
+                logging.info("Node syntax validator note: %s", e)
     except Exception as e:
         logging.warning("Diagnostic check note: %s", e)
 
@@ -230,19 +263,76 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-cors_origins_raw = os.getenv("CORS_ORIGINS", "*").strip()
-if cors_origins_raw == "*":
-    cors_origins = ["*"]
+# ─── Strict Fail-Safe CORS Configuration ───────────────────────────────────────
+env_mode = os.getenv("ENV", "dev").lower().strip()
+is_dev = env_mode in ("dev", "development")
+cors_origins_raw = os.getenv("CORS_ORIGINS", "").strip()
+
+if not cors_origins_raw or cors_origins_raw == "*":
+    if not is_dev:
+        raise RuntimeError(
+            "FATAL: In production (ENV!=dev), CORS_ORIGINS must be explicitly configured "
+            "with trusted domain(s). Wildcard '*' is strictly prohibited when credentials are true."
+        )
+    cors_origins = ["http://localhost:8000", "http://127.0.0.1:8000"]
+    logging.info("CORS initialized in DEV mode with localhost origins: %s", cors_origins)
 else:
     cors_origins = [o.strip() for o in cors_origins_raw.split(",") if o.strip()]
+    if "*" in cors_origins and not is_dev:
+        raise RuntimeError(
+            "FATAL: Wildcard '*' in CORS_ORIGINS is prohibited in production when allow_credentials=True."
+        )
+    logging.info("CORS initialized with configured origins: %s", cors_origins)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    """Enforces essential HTTP security headers and CSP in Report-Only mode."""
+    try:
+        response = await call_next(request)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        raise
+
+    # 1. Clickjacking defense
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    # 2. MIME sniffing defense
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    # 3. Referrer Policy
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    # 4. Permissions Policy
+    response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+
+    # 5. CSP in Report-Only mode first (monitors violations without breaking UI)
+    csp_report_only = (
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self' ws: wss:; "
+        "frame-ancestors 'none'; "
+        "base-uri 'self'; "
+        "form-action 'self'; "
+        "report-uri /api/csp/report"
+    )
+    response.headers["Content-Security-Policy-Report-Only"] = csp_report_only
+
+    # 6. HSTS in production
+    is_dev_mode = os.getenv("ENV", "dev").lower() in ("dev", "development")
+    if not is_dev_mode:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+
+    return response
 
 
 @app.middleware("http")
@@ -287,11 +377,31 @@ async def no_cache_static_middleware(request: Request, call_next):
     return response
 
 
+@app.post("/api/csp/report", include_in_schema=False)
+async def csp_report_endpoint(request: Request):
+    """Captures and logs CSP violation reports during report-only monitoring."""
+    try:
+        body = await request.body()
+        if len(body) > 16384:
+            return {"status": "ignored_too_large"}
+        import json
+        report = json.loads(body.decode("utf-8", errors="ignore"))
+        logging.warning("[CSP VIOLATION REPORT] %s", report)
+    except Exception as e:
+        logging.debug("CSP report ingestion note: %s", e)
+    return {"status": "ok"}
+
+
 @app.post("/api/telemetry/log", include_in_schema=False)
 async def log_client_telemetry(request: Request):
     """Captures frontend JavaScript errors, unhandled rejections, and milestone pings."""
     try:
-        data = await request.json()
+        raw = await request.body()
+        if len(raw) > 16384:
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=413, content={"status": "ignored_too_large", "error": "Telemetry payload exceeds 16KB limit"})
+        import json
+        data = json.loads(raw.decode("utf-8", errors="ignore"))
         log_type = str(data.get("type", "info")).lower()
         msg = data.get("message") or data.get("msg") or str(data)
         file_info = f" [{data.get('file', 'client')}:{data.get('line', '?')}:{data.get('col', '?')}]" if data.get("line") else ""
@@ -303,9 +413,27 @@ async def log_client_telemetry(request: Request):
         else:
             logging.debug("📱 [CLIENT LOG] %s%s", msg, file_info)
     except Exception as e:
-        raw = await request.body()
-        logging.warning("📱 [CLIENT LOG RAW] %s (err: %s)", raw, e)
+        logging.warning("📱 [CLIENT LOG RAW] err: %s", e)
     return {"status": "ok"}
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Sanitizes unhandled 500 exceptions in production to prevent internal path leaks."""
+    import uuid
+    from fastapi.responses import JSONResponse
+    req_id = uuid.uuid4().hex[:8]
+    logging.exception("[REQUEST_ERROR:%s] Unhandled exception on %s %s: %s", req_id, request.method, request.url.path, exc)
+    is_dev = os.getenv("ENV", "dev").lower() in ("dev", "development")
+    if is_dev:
+        return JSONResponse(
+            status_code=500,
+            content={"error": str(exc), "code": "internal_server_error", "request_id": req_id},
+        )
+    return JSONResponse(
+        status_code=500,
+        content={"error": "An internal server error occurred. Please try again.", "code": "server_error", "request_id": req_id},
+    )
 
 
 static_dir = "templates/static" if os.path.exists("templates/static") else "static"

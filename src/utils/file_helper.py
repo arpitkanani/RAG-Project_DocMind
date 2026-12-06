@@ -1,4 +1,5 @@
 import os 
+import re
 import shutil
 import sys 
 import uuid
@@ -17,6 +18,48 @@ UPLOAD_DIR=config['upload']['upload_dir']
 
 MAX_FILE_SIZE_MB = config["upload"].get("max_file_size_mb", 22)
 MAX_FILES_COUNT = config["upload"].get("max_files_count", 5)
+
+
+def sanitize_filename(filename: str) -> str:
+    """Sanitizes an uploaded filename to prevent directory traversal or malformed paths."""
+    clean_name = Path(filename or "document").name
+    stem = Path(clean_name).stem
+    suffix = Path(clean_name).suffix.lower()
+    clean_stem = re.sub(r"[^a-zA-Z0-9_-]+", "_", stem).strip("_") or "doc"
+    return f"{clean_stem}{suffix}"
+
+
+def validate_magic_bytes(file_bytes: bytes, filename: str) -> bool:
+    """Validates binary signature (magic bytes) to ensure file content matches extension."""
+    if not file_bytes:
+        return False
+    ext = Path(filename or "").suffix.lower()
+
+    # PDF signature
+    if ext == ".pdf":
+        return file_bytes.startswith(b"%PDF-")
+
+    # DOCX / XLSX (Zip archive container PK\x03\x04)
+    if ext in (".docx", ".xlsx"):
+        return file_bytes.startswith(b"PK\x03\x04")
+
+    # CSV / TXT / MD: Plain text; verify no binary null bytes in leading bytes
+    if ext in (".csv", ".txt", ".md"):
+        sample = file_bytes[:4096]
+        if b"\x00" in sample:
+            return False
+        try:
+            sample.decode("utf-8")
+            return True
+        except UnicodeDecodeError:
+            try:
+                sample.decode("latin-1")
+                return True
+            except Exception:
+                return False
+
+    return True
+
 
 def validate_file(filename: str) -> bool:
     """

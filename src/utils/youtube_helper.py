@@ -1,3 +1,4 @@
+import re
 import sys
 from urllib.parse import parse_qs, urlparse
 
@@ -13,34 +14,53 @@ with open("config/config.yaml") as f:
 LANGUAGES = config["youtube"]["language"]
 MAX_CHARS = config["youtube"]["max_chars"]
 
+YOUTUBE_HOSTS = {"www.youtube.com", "youtube.com", "m.youtube.com", "youtu.be"}
+YT_VIDEO_ID_REGEX = re.compile(r"^[a-zA-Z0-9_-]{11}$")
+
 
 def is_youtube_url(url: str) -> bool:
-    """Check whether a string looks like a YouTube URL."""
+    """Check whether a string is a valid YouTube URL from official domains."""
     try:
-        return "youtube.com" in url or "youtu.be" in url
+        clean = (url or "").strip()
+        if not clean.startswith(("http://", "https://")):
+            clean = "https://" + clean
+        parsed = urlparse(clean)
+        return (parsed.scheme in ("http", "https")) and (parsed.hostname in YOUTUBE_HOSTS)
     except Exception as e:
         logging.error("Error while checking YouTube URL: %s", e)
-        raise CustomException(e, sys)
+        return False
 
 
 def extract_video_id(url: str) -> str:
-    """Extract the canonical YouTube video ID."""
+    """Extract and strictly validate the canonical 11-character YouTube video ID."""
     try:
-        parsed = urlparse(url)
+        clean = (url or "").strip()
+        if not clean.startswith(("http://", "https://")):
+            clean = "https://" + clean
+
+        parsed = urlparse(clean)
+        if parsed.hostname not in YOUTUBE_HOSTS:
+            raise ValueError(f"URL hostname '{parsed.hostname}' is not a permitted YouTube domain.")
+
+        video_id = None
         if parsed.hostname == "youtu.be":
-            video_id = parsed.path[1:]
-            logging.info("Extracted video ID: %s from %s", video_id, url)
-            return video_id
+            video_id = parsed.path.lstrip("/").split("/")[0].split("?")[0]
+        elif parsed.hostname in ("www.youtube.com", "youtube.com", "m.youtube.com"):
+            if parsed.path.startswith("/shorts/"):
+                parts = parsed.path.strip("/").split("/")
+                video_id = parts[1] if len(parts) > 1 else None
+            elif parsed.path.startswith("/embed/"):
+                parts = parsed.path.strip("/").split("/")
+                video_id = parts[1] if len(parts) > 1 else None
+            else:
+                query = parse_qs(parsed.query)
+                video_id = query.get("v", [None])[0]
 
-        if parsed.hostname in ("www.youtube.com", "youtube.com"):
-            query = parse_qs(parsed.query)
-            video_id = query.get("v", [None])[0]
-            if not video_id:
-                raise ValueError(f"No video ID found in URL: {url}")
-            logging.info("Extracted video ID: %s from %s", video_id, url)
-            return video_id
+        if not video_id or not YT_VIDEO_ID_REGEX.match(video_id):
+            raise ValueError(f"Invalid or missing 11-character YouTube video ID in URL: {url}")
 
-        raise ValueError(f"Invalid YouTube URL: {url}")
+        logging.info("Extracted and validated YouTube video ID: %s from %s", video_id, url)
+        return video_id
     except Exception as e:
         logging.error("Error while extracting YouTube video ID: %s", e)
         raise CustomException(e, sys)

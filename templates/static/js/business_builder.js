@@ -584,8 +584,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     interviewWs.onmessage = (event) => {
       try {
-        removeArchitectThinking();
         const data = JSON.parse(event.data);
+        if (data.type === "ping" || data.type === "pong") return;
+        removeArchitectThinking();
 
         if (data.stream_question) {
           appendInterviewMessage("architect", data.stream_question);
@@ -661,9 +662,12 @@ document.addEventListener("DOMContentLoaded", () => {
       appendInterviewMessage("architect", "WebSocket connection error. Please refresh or check connection.");
     };
 
-    interviewWs.onclose = () => {
+    interviewWs.onclose = (event) => {
       removeArchitectThinking();
-      console.debug("Interview WS closed.");
+      console.debug("Interview WS closed.", event?.code);
+      if (event && event.code === 1013) {
+        showToast(event.reason || "Server busy, try again shortly.", "error", 5000);
+      }
     };
   }
 
@@ -1012,13 +1016,18 @@ document.addEventListener("DOMContentLoaded", () => {
         deployStatusAlert.style.color = "var(--status-success, #398263)";
         deployStatusAlert.innerHTML = `
           <div style="font-size: 0.98rem; font-weight: 700; color: #29352D; margin-bottom: 4px;">🎉 Success! Assistant Deployed Live!</div>
-          <div style="font-size: 0.86rem; color: #29352D; margin-bottom: 12px;">Your assistant is now listed in the DocuVortex Assistant Directory.</div>
+          <div style="font-size: 0.86rem; color: #29352D; margin-bottom: 6px;">Your assistant is now listed in the DocuVortex Assistant Directory.</div>
+          <div style="font-size: 0.82rem; color: #35443A; margin-bottom: 12px; background: rgba(57, 130, 99, 0.1); padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(57, 130, 99, 0.25);">
+            ⏳ <strong>3-Month Retention Active:</strong> Brochure vector embeddings are retained for 90 days. You can renew or manage retention anytime from your Admin Dashboard.
+          </div>
           <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 12px;">
             <a href="/" class="nav-link-ghost" style="font-size: 0.82rem; padding: 6px 16px;">&larr; Return to Directory</a>
             <a href="/bot/${tempBotId}" target="_blank" class="nav-link-primary" style="font-size: 0.82rem; padding: 6px 18px; font-weight: 700;">Open Live Chat &rarr;</a>
             <a href="/admin-dashboard" class="nav-link-ghost" style="font-size: 0.82rem; padding: 6px 16px;">Go to Admin Dashboard &rarr;</a>
           </div>
         `;
+
+        showToast("🎉 Assistant deployed live! Retained for 3 months (90 days). You can renew or manage it anytime in your Admin Dashboard.", "success", 6000);
       } catch (err) {
         deployStatusAlert.style.display = "block";
         deployStatusAlert.style.background = "rgba(198, 83, 78, 0.12)";
@@ -1040,4 +1049,63 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
   }
+
+  function showToast(message, type = "success", durationMs = 4500) {
+    let stack = document.getElementById("toastStack");
+    if (!stack) {
+      stack = document.createElement("div");
+      stack.id = "toastStack";
+      stack.className = "toast-stack";
+      stack.style.position = "fixed";
+      stack.style.top = "24px";
+      stack.style.right = "24px";
+      stack.style.zIndex = "9999";
+      stack.style.display = "flex";
+      stack.style.flexDirection = "column";
+      stack.style.gap = "10px";
+      document.body.appendChild(stack);
+    }
+    const toast = document.createElement("div");
+    const isErr = type === "error";
+    toast.className = `toast toast-${type}`;
+    toast.style.background = isErr ? "var(--status-error, #C6534E)" : "var(--forest-charcoal, #29352D)";
+    toast.style.color = "#FFFFFF";
+    toast.style.padding = "12px 18px";
+    toast.style.borderRadius = "12px";
+    toast.style.fontWeight = "600";
+    toast.style.fontSize = "0.88rem";
+    toast.style.display = "flex";
+    toast.style.alignItems = "center";
+    toast.style.gap = "10px";
+    toast.style.boxShadow = "0 6px 20px rgba(41, 53, 45, 0.22)";
+    toast.style.borderLeft = isErr ? "4px solid #C6534E" : (type === "info" ? "4px solid #BC704F" : "4px solid #398263");
+    toast.style.maxWidth = "420px";
+    toast.style.transition = "opacity 0.3s ease, transform 0.3s ease";
+
+    let icon = "✓";
+    if (type === "error") icon = "✕";
+    if (type === "warn") icon = "⚠️";
+    if (type === "info") icon = "ℹ️";
+
+    toast.innerHTML = `<span style="font-weight: 800; font-size: 1rem;">${icon}</span> <span>${escapeHtml(message)}</span>`;
+    stack.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.opacity = "0";
+      toast.style.transform = "translateY(-6px)";
+    }, durationMs);
+    setTimeout(() => {
+      toast.remove();
+    }, durationMs + 400);
+  }
+
+  function _closeInterviewWsOnLeave() {
+    if (interviewWs) {
+      try {
+        interviewWs.close(1000, "User left page");
+      } catch (_) {}
+    }
+  }
+  window.addEventListener("beforeunload", _closeInterviewWsOnLeave);
+  window.addEventListener("pagehide", _closeInterviewWsOnLeave);
 });

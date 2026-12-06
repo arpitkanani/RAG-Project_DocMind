@@ -20,6 +20,7 @@ from src.graph.state import RAGState
 from src.logger import logging
 from src.utils.rate_limiter import (
     LLMRateLimitError,
+    is_rate_limit_error,
     llm_rate_limiter,
     raise_as_rate_limit_error,
 )
@@ -80,6 +81,8 @@ async def generate_node(state: RAGState, config: RunnableConfig = None) -> Dict[
     except LLMRateLimitError:
         raise
     except Exception as e:
+        if is_rate_limit_error(e):
+            raise_as_rate_limit_error(e)
         raise CustomException(e, sys)
 
 

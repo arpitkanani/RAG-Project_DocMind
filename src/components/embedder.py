@@ -45,6 +45,25 @@ class ResilientAzureEmbeddings(Embeddings):
             logging.error("Azure OpenAI embed_documents failed: %s", e)
             raise EmbeddingUnavailableError("The embedding model is unavailable. You can switch the embedding model in Settings.") from e
 
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        t0 = time.perf_counter()
+        try:
+            if hasattr(self._inner, "aembed_documents"):
+                res = await self._inner.aembed_documents(texts)
+            else:
+                import asyncio
+                res = await asyncio.to_thread(self._inner.embed_documents, texts)
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            try:
+                from src.utils.perf import record_rag_embedding
+                record_rag_embedding(dt_ms, len(texts), "azure", "text-embedding-3-small", 1 if len(texts) > 1 else 0)
+            except Exception:
+                pass
+            return res
+        except Exception as e:
+            logging.error("Azure OpenAI aembed_documents failed: %s", e)
+            raise EmbeddingUnavailableError("The embedding model is unavailable. You can switch the embedding model in Settings.") from e
+
     def embed_query(self, text: str) -> list[float]:
         t0 = time.perf_counter()
         try:
@@ -60,6 +79,75 @@ class ResilientAzureEmbeddings(Embeddings):
             logging.error("Azure OpenAI embed_query failed: %s", e)
             raise EmbeddingUnavailableError("The embedding model is unavailable. You can switch the embedding model in Settings.") from e
 
+    async def aembed_query(self, text: str) -> list[float]:
+        t0 = time.perf_counter()
+        try:
+            if hasattr(self._inner, "aembed_query"):
+                res = await self._inner.aembed_query(text)
+            else:
+                import asyncio
+                res = await asyncio.to_thread(self._inner.embed_query, text)
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            try:
+                from src.utils.perf import record_rag_embedding
+                record_rag_embedding(dt_ms, 1, "azure", "text-embedding-3-small", 0)
+            except Exception:
+                pass
+            return res
+        except Exception as e:
+            logging.error("Azure OpenAI aembed_query failed: %s", e)
+            raise EmbeddingUnavailableError("The embedding model is unavailable. You can switch the embedding model in Settings.") from e
+
+
+class BGEFastEmbeddings(Embeddings):
+    """
+    Ultra-lightweight ONNX Runtime embeddings using FastEmbed (~40-60 MB RAM).
+    Uses BAAI/bge-small-en-v1.5 producing 384-dimensional normalized vectors.
+    """
+
+    def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5", threads: Optional[int] = None):
+        try:
+            from fastembed import TextEmbedding
+            # Strip offline flags if needed to allow cache retrieval
+            os.environ.pop("HF_HUB_OFFLINE", None)
+            os.environ.pop("TRANSFORMERS_OFFLINE", None)
+            self.model_name = model_name
+            self._model = TextEmbedding(model_name=model_name, threads=threads)
+        except Exception as e:
+            logging.error("Failed to initialize FastEmbed ONNX model '%s': %s", model_name, e)
+            raise EmbeddingUnavailableError(f"FastEmbed ONNX model unavailable: {e}") from e
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        t0 = time.perf_counter()
+        try:
+            results = [vec.tolist() for vec in self._model.embed(texts)]
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            try:
+                from src.utils.perf import record_rag_embedding
+                record_rag_embedding(dt_ms, len(texts), "fastembed_onnx", self.model_name, 1 if len(texts) > 1 else 0)
+            except Exception:
+                pass
+            return results
+        except Exception as e:
+            logging.error("FastEmbed ONNX embed_documents failed: %s", e)
+            raise EmbeddingUnavailableError(f"The fallback embedding model is unavailable: {e}") from e
+
+    def embed_query(self, text: str) -> list[float]:
+        t0 = time.perf_counter()
+        try:
+            results = [vec.tolist() for vec in self._model.query_embed(text)]
+            vec = results[0] if results else []
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            try:
+                from src.utils.perf import record_rag_embedding
+                record_rag_embedding(dt_ms, 1, "fastembed_onnx", self.model_name, 0)
+            except Exception:
+                pass
+            return vec
+        except Exception as e:
+            logging.error("FastEmbed ONNX embed_query failed: %s", e)
+            raise EmbeddingUnavailableError(f"The fallback embedding model is unavailable: {e}") from e
+
 
 class Embedder:
     """
@@ -67,7 +155,7 @@ class Embedder:
     Enforces the same embedding model per collection. NO silent runtime fallback.
     Supported providers:
       - 'azure': Azure OpenAI text-embedding-3-small (1536 dims, default)
-      - 'bge': BAAI/bge-small-en-v1.5 (384 dims, local HuggingFace, lazy-loaded)
+      - 'bge': BAAI/bge-small-en-v1.5 (384 dims, ONNX via FastEmbed, lazy-loaded)
     """
 
     _azure_model = None
@@ -135,12 +223,10 @@ class Embedder:
 
     @classmethod
     def is_bge_available(cls) -> bool:
-        """Checks whether the local HuggingFace environment / torch / transformers are functional."""
+        """Checks whether the FastEmbed ONNX runtime environment is functional."""
         try:
             import importlib.util
-            has_torch = importlib.util.find_spec("torch") is not None
-            has_hf = importlib.util.find_spec("sentence_transformers") is not None or importlib.util.find_spec("transformers") is not None
-            return bool(has_torch and has_hf)
+            return importlib.util.find_spec("fastembed") is not None
         except Exception:
             return False
 
@@ -193,37 +279,16 @@ class Embedder:
 
     @classmethod
     def _get_bge_singleton(cls) -> Embeddings:
-        """Loads HuggingFace BGE embeddings lazily ONLY when requested. Never loaded at Azure startup."""
+        """Loads FastEmbed ONNX BGE embeddings lazily ONLY when requested. Never loaded at Azure startup."""
         if cls._bge_model is not None:
             return cls._bge_model
 
         with cls._bge_lock:
             if cls._bge_model is None:
-                # Lazy import prevents PyTorch/Transformers overhead for Azure-only deployments
-                os.environ.setdefault("USE_TF", "0")
-                os.environ.setdefault("USE_TORCH", "1")
-                os.environ.setdefault("TRANSFORMERS_NO_ADVISORY_WARNINGS", "1")
-                os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
-                sys.modules["tensorflow"] = None
-
-                from langchain_huggingface import HuggingFaceEmbeddings
                 model_name = config.get("embedding", {}).get("fallback_model", "BAAI/bge-small-en-v1.5")
-                device = config.get("embedding", {}).get("device", "cpu")
-
-                logging.info("Lazy-loading HuggingFace local embedding model: %s on %s (loaded once)", model_name, device)
-                query_encode_kwargs = {"normalize_embeddings": True}
-                if "bge" in model_name.lower() and "bge-m3" not in model_name.lower():
-                    query_encode_kwargs["prompt"] = (
-                        "Represent this question for searching relevant passages: "
-                    )
-
-                cls._bge_model = HuggingFaceEmbeddings(
-                    model_name=model_name,
-                    model_kwargs={"device": device},
-                    encode_kwargs={"normalize_embeddings": True},
-                    query_encode_kwargs=query_encode_kwargs,
-                )
-                logging.info("HuggingFace BGE model cached in memory for process lifetime")
+                logging.info("Lazy-loading FastEmbed ONNX local embedding model: %s (~40-60 MB RAM)", model_name)
+                cls._bge_model = BGEFastEmbeddings(model_name=model_name)
+                logging.info("FastEmbed ONNX BGE model cached in memory for process lifetime")
         return cls._bge_model
 
     def get_embedding_model(self, for_query: bool = False) -> Embeddings:

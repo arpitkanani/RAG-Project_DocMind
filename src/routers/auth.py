@@ -8,9 +8,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import anyio
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+
+from src.utils.security_rate_limiter import rate_limit
 
 from src.auth import (
     create_access_token,
@@ -433,7 +435,7 @@ async def logout(request: Request, response: Response):
     return {"success": True, "message": "Logged out successfully", "redirect": "/"}
 
 
-@router.post("/register-admin")
+@router.post("/register-admin", dependencies=[Depends(rate_limit(5, 60, "auth_register_admin"))])
 async def api_register_admin(body: RegisterAdminRequest, response: Response):
     try:
         data = register_admin(body.username, body.email, body.password)
@@ -467,7 +469,7 @@ async def api_register_admin(body: RegisterAdminRequest, response: Response):
         raise HTTPException(status_code=500, detail="Registration failed. Please try again.")
 
 
-@router.post("/register-customer")
+@router.post("/register-customer", dependencies=[Depends(rate_limit(10, 60, "auth_register_customer"))])
 async def api_register_customer(body: RegisterCustomerRequest, response: Response):
     try:
         data = register_customer(body.username, body.password)
@@ -499,7 +501,7 @@ async def api_register_customer(body: RegisterCustomerRequest, response: Respons
         raise HTTPException(status_code=500, detail="Registration failed. Please try again.")
 
 
-@router.post("/login-admin")
+@router.post("/login-admin", dependencies=[Depends(rate_limit(10, 60, "auth_login_admin"))])
 async def api_login_admin(body: LoginAdminRequest, response: Response):
     data = authenticate_admin(body.email, body.password)
     if not data:
@@ -527,7 +529,7 @@ async def api_login_admin(body: LoginAdminRequest, response: Response):
     }
 
 
-@router.post("/login-customer")
+@router.post("/login-customer", dependencies=[Depends(rate_limit(10, 60, "auth_login_customer"))])
 async def api_login_customer(body: LoginCustomerRequest, response: Response):
     data = authenticate_customer(body.username, body.password)
     if not data:

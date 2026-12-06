@@ -8,8 +8,9 @@ from src.logger import logging
 from src.pipelines.ingestion_pipeline import IngestionPipeline
 from src.database.db import get_db_cursor
 from src.utils.helpers import build_collection_name, build_error_response, create_session_id
-from src.utils.file_helper import validate_file, validate_file_size
+from src.utils.file_helper import validate_file, validate_file_size, validate_magic_bytes, sanitize_filename, MAX_FILE_SIZE_MB
 from src.utils.job_manager import upload_job_manager
+from src.utils.security_rate_limiter import rate_limit
 
 router = APIRouter(tags=["Upload"])
 
@@ -89,6 +90,7 @@ def _run_upload_job(
                 source_type="doc",
                 embedding_model=specs["model"],
                 vector_dim=specs["dimension"],
+                extra={"chunks": result.get("chunks_data", [])},
             )
             logging.info("File indexed: %s (name: %s, model: %s, dim: %d)", result.get("collection_name"), clean_doc_name, specs["model"], specs["dimension"])
             result["embedding_model"] = specs["model"]
@@ -110,7 +112,7 @@ def _run_upload_job(
         upload_job_manager.mark_failed(job_id, user_msg)
 
 
-@router.post("/upload")
+@router.post("/upload", dependencies=[Depends(rate_limit(10, 60, "upload_doc"))])
 async def upload_file(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
@@ -128,26 +130,56 @@ async def upload_file(
                 if row and row.get("user_id") and str(row["user_id"]) != str(user_id):
                     session_id = create_session_id()
 
-        logging.info("File received: %s | session: %s", file.filename, session_id)
-
-        file_bytes = await file.read()
-
-        if not validate_file(file.filename or ""):
+        clean_filename = sanitize_filename(file.filename or "document")
+        if not validate_file(clean_filename):
             return build_error_response(
                 status_code=400,
                 error_code="upload_failed",
                 message=f"File type not allowed: {file.filename}",
             )
-        if not validate_file_size(file_bytes, file.filename or ""):
+
+        logging.info("Streaming file reception: %s | session: %s", clean_filename, session_id)
+
+        # Stream chunked reads (64KB chunks) with strict size accumulator
+        chunk_size = 64 * 1024
+        chunks = []
+        total_size = 0
+        max_bytes = MAX_FILE_SIZE_MB * 1024 * 1024
+        first_chunk = True
+
+        while True:
+            chunk = await file.read(chunk_size)
+            if not chunk:
+                break
+            total_size += len(chunk)
+            if total_size > max_bytes:
+                return build_error_response(
+                    status_code=413,
+                    error_code="upload_failed",
+                    message=f"File exceeds maximum allowed size of {MAX_FILE_SIZE_MB}MB.",
+                )
+            if first_chunk:
+                if not validate_magic_bytes(chunk, clean_filename):
+                    return build_error_response(
+                        status_code=400,
+                        error_code="upload_failed",
+                        message=f"File signature does not match allowed format for: {clean_filename}",
+                    )
+                first_chunk = False
+            chunks.append(chunk)
+
+        if total_size == 0:
             return build_error_response(
                 status_code=400,
                 error_code="upload_failed",
-                message="File too large.",
+                message="Uploaded file is empty.",
             )
 
-        collection_name = build_collection_name(file.filename or "document", prefix="doc")
+        file_bytes = b"".join(chunks)
 
-        is_large = len(file_bytes) > 10 * 1024 * 1024
+        collection_name = build_collection_name(clean_filename, prefix="doc")
+
+        is_large = total_size > 10 * 1024 * 1024
         init_msg = (
             "Processing large document (>10MB)... parsing chunks and generating vector embeddings."
             if is_large
@@ -158,12 +190,13 @@ async def upload_file(
             lambda jid: _run_upload_job(
                 jid,
                 file_bytes,
-                file.filename,
+                clean_filename,
                 collection_name,
                 session_id,
                 user_id,
             ),
             initial_message=init_msg,
+            user_id=user_id,
         )
 
         return {"job_id": job_id, "status": "processing"}
@@ -180,5 +213,7 @@ async def upload_file(
 async def get_upload_status(job_id: str, user_id: str = Depends(get_current_user)):
     job = upload_job_manager.get_job(job_id)
     if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    if job.get("user_id") and str(job["user_id"]) != str(user_id):
         raise HTTPException(status_code=404, detail="Job not found")
     return job

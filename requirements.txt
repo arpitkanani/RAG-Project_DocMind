@@ -3,14 +3,8 @@
 #   - colorama, debugpy, ipython, ipykernel, jupyter_*, parso, pickleshare,
 #     pyreadline3, pywin32, win32_setctime, python-certifi-win32
 #     → Windows/dev-only; not needed in production
-#   - tensorflow, keras, tf_keras, torch-vision (dev extra)
-#     → not imported by the app; torch+cpu is still here for sentence-transformers
-#   - torch==2.5.1+cpu, torchvision==0.20.1+cpu
-#     → installed via the +cpu index URL below to get the right wheel
-
-# --extra-index-url https://download.pytorch.org/whl/cpu
-# torch==2.5.1+cpu
-# torchvision==0.20.1+cpu
+#   - Heavy PyTorch / HuggingFace neural packages
+#     → replaced by fastembed ONNX runtime (~40-60 MB RAM)
 
 # Web framework
 fastapi==0.135.3
@@ -25,7 +19,6 @@ langchain-community==0.4.1
 langchain-core==1.4.9
 langchain-google-genai==4.2.7
 langchain-groq==1.1.3
-langchain-huggingface==1.2.2
 langchain-qdrant==1.1.0
 langchain-text-splitters==1.1.1
 langgraph==1.1.6
@@ -44,13 +37,12 @@ google-genai==2.12.1
 # Vector store
 qdrant-client==1.18.0
 
-# Embeddings
-sentence-transformers==3.0.1
+# Production ASGI Web Server & Cloud Storage
+gunicorn>=23.0.0
+azure-storage-blob>=12.19.0
+
+# Embeddings (Cloud API primary & ONNX lightweight fallback via FastEmbed)
 fastembed==0.8.0
-huggingface_hub==0.36.2
-tokenizers==0.20.3
-transformers==4.46.3
-safetensors==0.7.0
 
 # Database
 psycopg-binary>=3.3.0

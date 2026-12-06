@@ -64,6 +64,31 @@ async def rag_query(
             query, collection_names, session_id
         )
 
+        # Server-side tool authorization: verify requested collections belong to user/session
+        if collection_names and session_id != "default" and user_id != "default":
+            try:
+                from src.database.db import get_db_cursor
+                with get_db_cursor(commit=False) as cur:
+                    cur.execute(
+                        """
+                        SELECT a.collection 
+                        FROM attachments a
+                        JOIN sessions s ON a.session_id = s.session_id
+                        WHERE s.user_id = %s
+                        UNION
+                        SELECT ('biz_' || b.bot_id) AS collection
+                        FROM deployed_bots b
+                        WHERE b.admin_id = %s
+                        """,
+                        (user_id, user_id),
+                    )
+                    valid_cols = {r["collection"] for r in cur.fetchall()}
+                collection_names = [c for c in collection_names if c in valid_cols]
+                if not collection_names:
+                    return "No authorized grounded documents available for this session query."
+            except Exception as auth_err:
+                logging.warning("rag_query collection authorization check note: %s", auth_err)
+
         retriever = Retriever(collection_names=collection_names)
         ranked_docs = await retriever.retrieve_ranked(query)
         docs = [doc for doc, _, _ in ranked_docs]
