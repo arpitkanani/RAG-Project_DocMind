@@ -72,20 +72,9 @@ logs/
 *.log
 *.tmp
 
-# ─── 6. Evaluation Large Binaries & Generated Reports ─────────────────────────
+# ─── 6. Evaluation Large Binaries & Debug Dumps ───────────────────────────────
 Evaluation/data/*.pdf
-Evaluation/*_results.json
 Evaluation/reports/md_debug/
-Evaluation/Generation_eval/reports/
-Evaluation/Pipeline_eval/reports/
-
-# Explicitly ensure Golden Datasets & Baseline Benchmarks ARE tracked:
-!Evaluation/golden_dataset.json
-!Evaluation/Generation_eval/golden_dataset.json
-!Evaluation/Pipeline_eval/golden_dataset.json
-!Evaluation/reports/baseline_retriever.json
-!Evaluation/reports/README.md
-!Evaluation/Eval_Check.md
 
 # ─── 7. Temporary & Scratch Files ─────────────────────────────────────────────
 powershell.cmd
@@ -115,7 +104,6 @@ Thumbs.db
 .ipynb_checkpoints/
 *.ipynb_checkpoints
 
-Evaluation/
 data/
 
 

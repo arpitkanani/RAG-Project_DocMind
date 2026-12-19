@@ -1,0 +1,154 @@
+{
+  "timestamp": "2026-11-03T12:32:53.601485+00:00",
+  "judge_model": "gpt-5.4-nano (Azure OpenAI)",
+  "embedding_model": "text-embedding-3-small (1536 dims, Azure OpenAI)",
+  "collection_name": "eval_corpus",
+  "threshold": 0.5,
+  "status": "complete",
+  "queries_evaluated": 2,
+  "total_queries_target": 2,
+  "summary": {
+    "queries_scored": 2,
+    "passed": 2,
+    "failed": 0,
+    "errored": 0,
+    "pass_rate_pct": 100.0,
+    "avg_precision": 0.825,
+    "avg_recall": 0.8,
+    "avg_chunks_returned": 7.0,
+    "estimated_cost_usd": 0.001392,
+    "total_elapsed_seconds": 82.87
+  },
+  "results": [
+    {
+      "query_id": "q001",
+      "query": "What characteristics make a problem well-suited to decision tree learning?",
+      "expected_output": "Decision tree learning works best when instances can be described by a fixed set of attribute-value pairs, the target function has discrete output values, the correct classification may require disjunctive descriptions, and the training data may contain errors or missing attribute values, since decision tree methods are robust to noisy data.",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "is_adversarial": false,
+      "chunks_returned": 7,
+      "precision": 0.8333,
+      "recall": 0.6,
+      "passed": true,
+      "precision_reason": "The score is 0.83 because the relevant nodes in the retrieval contexts are mostly ranked high: node 1 directly states the key decision-tree suitability characteristics (e.g., \u201cattribute-value pairs,\u201d \u201cdiscrete output values,\u201d and \u201ceach attribute takes on a small number of disjoint possible values\u201d), and node 3 supports one important aspect (\u201cmissing attribute values\u201d). It is not higher because several irrelevant nodes appear relatively early (nodes 2, 4, 5, 6, and 7), including discussions of Occam\u2019s razor/overfitting, ANN suitability, decision-tree limitations like \u201cdecision boundary is not axis-aligned,\u201d and algorithm mechanics, which do not clearly enumerate the full set of requested well-suited problem characteristics. Still, the top-ranked node (1) is strongly aligned, and the next relevant support (3) appears before the remaining non-matching nodes, keeping precision high.",
+      "recall_reason": "The score is 0.60 because sentence 1 aligns with node(s) in retrieval context (node 1 supports the fixed attribute-value description and node 1 also supports discrete target outputs), and sentence 4 is partially supported by node 4 regarding missing attribute values; however, sentence 2\u2019s need for disjunctive descriptions is not supported by any node, and sentence 4\u2019s claim that decision trees are robust to noisy data/errors is also not explicitly covered in the retrieval context.",
+      "elapsed_seconds": 17.42,
+      "retrieved_previews": [
+        {
+          "rank": 1,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 66,
+          "length": 933,
+          "snippet": "54  MACHINE LEARNWG  3.3 APPROPRIATE PROBLEMS FOR DECISION TREE LEARNING  Although a variety of decision tree learning m..."
+        },
+        {
+          "rank": 2,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 66,
+          "length": 567,
+          "snippet": "characterizes the inductive bias of this decision tree learning algorithm and ex-  plores more generally an inductive bi..."
+        },
+        {
+          "rank": 3,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 66,
+          "length": 996,
+          "snippet": "(e.g., if the Humidity of the day is known for only some of the training  examples). This issue is discussed in Section ..."
+        },
+        {
+          "rank": 4,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 97,
+          "length": 945,
+          "snippet": "~t is also applicable to problems for which more symbolic representations are  often used, such as the decision tree lea..."
+        },
+        {
+          "rank": 5,
+          "source": "Deep+Learning+Ian+Goodfellow.pdf",
+          "page": 162,
+          "length": 978,
+          "snippet": "of arbitrary size, though decision trees are usually regularized with size constraints that turn them into parametric mo..."
+        },
+        {
+          "rank": 6,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 67,
+          "length": 985,
+          "snippet": "of the tree?'To answer this question, each instance attribute is evaluated using  a statistical test to determine how we..."
+        },
+        {
+          "rank": 7,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 78,
+          "length": 930,
+          "snippet": "inductive bias is Occam's razor, then we expect evolution to produce internal rep-  resentations for which Occam's razor..."
+        }
+      ]
+    },
+    {
+      "query_id": "q002",
+      "query": "How does the ID3 algorithm decide which attribute to test at each node of a decision tree?",
+      "expected_output": "ID3 builds the tree top-down in a greedy fashion. At each node it evaluates every remaining attribute using a statistical test and selects the attribute with the highest information gain to be the decision attribute for that node, then creates a branch for each possible value of that attribute and recurses on the corresponding subset of examples.",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "is_adversarial": false,
+      "chunks_returned": 7,
+      "precision": 0.8167,
+      "recall": 1.0,
+      "passed": true,
+      "precision_reason": "The score is 0.82 because the retrieval contexts that are nodes in the ranked list strongly match the question: node 1 directly states that ID3 selects the attribute at each node using \u201cinformation gain,\u201d and node 2 explains the repeated node-by-node procedure of evaluating attributes and selecting the best one for the current node. Node 5 further reinforces the rule by saying ID3 \u201cdetermines the information gain for each candidate attribute\u2026 then selects the one with highest information gain,\u201d and node 6 includes pseudocode that recurses after choosing the best attribute. However, it is not higher because some nodes are less directly about the per-node selection criterion: node 3 focuses on pruning/rules/bookkeeping rather than how ID3 decides which attribute to test at each node, node 4 discusses discretization/continuous-value handling instead of the selection mechanism, and node 7 is only high-level about choosing the root question without clearly detailing the per-node attribute-selection step.",
+      "recall_reason": "The score is 1.00 because every sentence in the expected output is directly supported by node(s) in retrieval context: sentence 1 matches the node describing ID3\u2019s top-down greedy tree construction, sentence 2 is supported by the node stating that at each node it evaluates remaining attributes and chooses the one with highest information gain, and sentence 3 is supported by the node explaining that it creates branches for each attribute value and recurses on the corresponding subsets.",
+      "elapsed_seconds": 60.95,
+      "retrieved_previews": [
+        {
+          "rank": 1,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 67,
+          "length": 928,
+          "snippet": "described in Table 3.1.  3.4.1 Which Attribute Is the Best Classifier?  The central choice in the ID3 algorithm is selec..."
+        },
+        {
+          "rank": 2,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 67,
+          "length": 985,
+          "snippet": "of the tree?'To answer this question, each instance attribute is evaluated using  a statistical test to determine how we..."
+        },
+        {
+          "rank": 3,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 84,
+          "length": 981,
+          "snippet": "attribute test can be made differently for each path. In contrast, if the tree  itself were pruned, the only two choices..."
+        },
+        {
+          "rank": 4,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 72,
+          "length": 936,
+          "snippet": "the algorithm, in which the topmost node of the decision tree is created. Which  attribute should be tested first in the..."
+        },
+        {
+          "rank": 5,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 68,
+          "length": 954,
+          "snippet": "ID3(Examples, Targetattribute, Attributes)  Examples are the training examples. Targetattribute is the attribute whose v..."
+        },
+        {
+          "rank": 6,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 67,
+          "length": 984,
+          "snippet": "CHAPTER 3 DECISION TREE LEARMNG 55  3.4 THE BASIC DECISION TREE LEARNING ALGORITHM  Most algorithms that have been devel..."
+        },
+        {
+          "rank": 7,
+          "source": "MachineLearningTomMitchell.pdf",
+          "page": 89,
+          "length": 997,
+          "snippet": "CHAFER 3 DECISION TREE LEARNING  77  it is possible to add branches to the tree that improve performance on the  trainin..."
+        }
+      ]
+    }
+  ]
+}

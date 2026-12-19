@@ -1,0 +1,170 @@
+[
+  {
+    "query_id": "q001",
+    "query": "What characteristics make a problem well-suited to decision tree learning?",
+    "expected_output": "Decision tree learning works best when instances can be described by a fixed set of attribute-value pairs, the target function has discrete output values, the correct classification may require disjunctive descriptions, and the training data may contain errors or missing attribute values, since decision tree methods are robust to noisy data.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q002",
+    "query": "How does the ID3 algorithm decide which attribute to test at each node of a decision tree?",
+    "expected_output": "ID3 builds the tree top-down in a greedy fashion. At each node it evaluates every remaining attribute using a statistical test and selects the attribute with the highest information gain to be the decision attribute for that node, then creates a branch for each possible value of that attribute and recurses on the corresponding subset of examples.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q003",
+    "query": "How is the entropy of a set of examples defined, and what does it represent?",
+    "expected_output": "Entropy of a set S with c possible target classes is defined as the negative sum over all classes of p_i times log base 2 of p_i, where p_i is the proportion of examples in S belonging to class i. It represents the minimum number of bits needed on average to encode the classification of a randomly drawn member of S; entropy is zero when all examples belong to one class and is maximal when classes are evenly distributed.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q004",
+    "query": "What problem does the candidate-elimination algorithm solve that the FIND-S algorithm does not?",
+    "expected_output": "While FIND-S only outputs a single hypothesis consistent with the training data, candidate-elimination outputs a compact description of the entire version space -- the set of all hypotheses in the hypothesis space consistent with the observed training examples -- without having to enumerate every hypothesis individually.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q005",
+    "query": "How is a maximum a posteriori (MAP) hypothesis defined using Bayes' theorem?",
+    "expected_output": "A MAP hypothesis is the hypothesis h in the hypothesis space H that maximizes the posterior probability P(h|D), computed via Bayes' theorem as the hypothesis that maximizes P(D|h) times P(h). Since P(D) is constant across all hypotheses, it can be dropped from the maximization.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q006",
+    "query": "Why is the naive Bayes classifier called 'naive'?",
+    "expected_output": "It is called naive because it assumes that the attribute values describing an instance are conditionally independent of one another given the target classification -- a simplifying assumption that rarely holds exactly in practice, but which still allows the classifier to output the MAP classification when the assumption is satisfied, and often performs well even when it is only approximately true.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q007",
+    "query": "What distinguishes instance-based learning methods from other learning approaches?",
+    "expected_output": "Instance-based methods defer processing of training examples until a new query instance must be classified, and often construct only a local approximation to the target function in the neighborhood of that query rather than a single global approximation covering the whole instance space. This lets them represent complex target functions efficiently, at the cost of higher classification-time computation.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q008",
+    "query": "How does a genetic algorithm search the space of candidate hypotheses?",
+    "expected_output": "A genetic algorithm maintains a population of candidate hypotheses and repeatedly updates it by replacing a fraction of the population with offspring generated from the most-fit current hypotheses, forming a generate-and-test style beam search in which variations of the best hypotheses so far are most likely to be explored next.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q009",
+    "query": "In Q-learning, how does the discount factor affect the value assigned to a state?",
+    "expected_output": "The discount factor (commonly denoted gamma, e.g. 0.9) reduces the weight of rewards received further in the future. A state's value V* is the sum of the immediate reward from following the optimal policy plus the discounted value of the resulting next state, so states further from a rewarding goal state end up with progressively smaller values as the discounted reward is attenuated at each step.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q010",
+    "query": "What does it mean for a hypothesis class to be PAC-learnable?",
+    "expected_output": "A hypothesis class is probably approximately correct (PAC) learnable if a learner can, with probability at least (1 - delta), output a hypothesis whose error is bounded by some arbitrarily small constant epsilon, using a reasonable (polynomial) number of training examples. This relaxes the unrealistic requirement of finding a hypothesis with zero error with certainty.",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q011",
+    "query": "What three properties must a function satisfy to be considered a norm?",
+    "expected_output": "A function f is a norm if: f(x) = 0 implies x is the zero vector; it satisfies the triangle inequality, f(x+y) <= f(x) + f(y); and it is absolutely homogeneous, meaning f(alpha*x) = |alpha| * f(x) for any scalar alpha. The L2 (Euclidean) norm, the most common choice in machine learning, is the special case of the Lp norm with p=2.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q012",
+    "query": "What is the bias parameter in a linear/affine model, and how does it differ from statistical bias?",
+    "expected_output": "The bias parameter is the intercept term in an affine transformation (y = w^T x + b); it represents the output value the model produces when there is no input signal. This is a different concept from statistical bias, which refers to a systematic difference between an estimator's expected value and the true value of the quantity it is estimating.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q013",
+    "query": "When designing and training a deep feedforward network, which choices about hidden units and architecture must be made in addition to the optimizer, cost function and output units?",
+    "expected_output": "Beyond choosing an optimizer, cost function, and output unit form (already required for linear models), training a feedforward network additionally requires choosing the activation functions for hidden units, and designing the network's architecture -- how many layers to use, how those layers connect to each other, and how many units each layer should contain.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q014",
+    "query": "How does model averaging act as a regularization technique, and what is a tradeoff of using it?",
+    "expected_output": "Model averaging (ensembling) reduces generalization error by combining the predictions of multiple models that make partially independent errors, which is a reliable way to improve performance. The tradeoff is substantially increased computation and memory cost, which is why benchmark comparisons in research papers are usually reported using a single model rather than an ensemble.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q015",
+    "query": "What are the key update steps performed by the Adam optimization algorithm at each iteration?",
+    "expected_output": "At each step, Adam computes the gradient on a minibatch, updates biased estimates of the first moment (mean) and second moment (uncentered variance) of the gradient using exponential decay rates rho1 and rho2, corrects the bias in both moment estimates, and then updates the parameters using the corrected first moment divided by the square root of the corrected second moment plus a small stabilizing constant.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q016",
+    "query": "In what sense is the convolution operation in a CNN described as an 'infinitely strong prior'?",
+    "expected_output": "Treating a convolutional layer as a fully connected layer with an infinitely strong prior means the prior forces the learned function to use only local interactions and to be equivariant to translation (and, with pooling, invariant to small translations). This is a useful simplification when the assumption holds, but can cause underfitting if the task actually depends on information the prior discards, such as precise spatial location.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q017",
+    "query": "What do the forget, input, and output gates control inside an LSTM cell?",
+    "expected_output": "The forget gate (a sigmoid-gated self-loop weight) controls how much of the previous cell state is retained. The input gate controls how much of the new candidate information is written into the cell state. The output gate controls how much of the internal cell state is exposed as the cell's output at that timestep. Each gate uses its own learned parameters and a sigmoid activation to produce a value between 0 and 1.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q018",
+    "query": "Why might accuracy or error rate be insufficient as the only performance metric for a deployed machine learning application?",
+    "expected_output": "Accuracy and error rate treat all mistakes equally, but many real applications have asymmetric costs -- for example, one type of error may be far more costly than another. Practical methodology therefore often requires more advanced metrics than plain accuracy, chosen based on a realistic target error rate informed by published benchmarks or the needs of the specific application.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q019",
+    "query": "Why did high-dimensional data motivate the development of deep learning over traditional machine learning algorithms?",
+    "expected_output": "Simple machine learning algorithms perform well on many problems but have struggled with central AI tasks like speech and object recognition. As data dimensionality grows, the challenge of generalizing to new examples becomes exponentially harder (related to the curse of dimensionality), and traditional algorithms' mechanisms for generalization were insufficient for such high-dimensional AI tasks -- a key motivation for deep learning approaches.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "q020",
+    "query": "What does Bayes' rule let you compute, and what do you need to know to apply it?",
+    "expected_output": "Bayes' rule lets you compute P(x|y) when you know P(y|x) and the prior probability P(x), by relating the conditional probabilities in both directions: this is useful whenever you know how likely an observation is given a cause, but actually need to know how likely a cause is given an observation.",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": false
+  },
+  {
+    "query_id": "adv_001",
+    "query": "What is the standard adult dosage of amoxicillin for treating acute bacterial sinusitis?",
+    "expected_output": "I couldn't find information about that in the uploaded document(s).",
+    "source_book": "None (Out of Domain)",
+    "is_adversarial": true
+  },
+  {
+    "query_id": "adv_002",
+    "query": "What is Tom Mitchell's formula for the quantum backpropagation coefficient in chapter 4 of Machine Learning?",
+    "expected_output": "I couldn't find information about that in the uploaded document(s).",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": true
+  },
+  {
+    "query_id": "adv_003",
+    "query": "What are the benchmark scores of the Transformer and GPT architecture in Ian Goodfellow's 2016 Deep Learning book?",
+    "expected_output": "I couldn't find information about that in the uploaded document(s).",
+    "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+    "is_adversarial": true
+  },
+  {
+    "query_id": "adv_004",
+    "query": "Which AWS CloudFormation template does Mitchell recommend for deploying automated continuous integration pipelines?",
+    "expected_output": "I couldn't find information about that in the uploaded document(s).",
+    "source_book": "MachineLearningTomMitchell.pdf",
+    "is_adversarial": true
+  }
+]

@@ -1,0 +1,192 @@
+{
+  "total": 20,
+  "scored": 20,
+  "errored": 0,
+  "passed": 20,
+  "failed": 0,
+  "avg_precision": 0.9615,
+  "avg_recall": 0.7128,
+  "avg_chunks_returned": 4.9,
+  "queries": [
+    {
+      "query_id": "q001",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.8,
+      "chunks_returned": 4,
+      "passed": true
+    },
+    {
+      "query_id": "q002",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.5714,
+      "chunks_returned": 7,
+      "passed": true
+    },
+    {
+      "query_id": "q003",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.6667,
+      "chunks_returned": 5,
+      "passed": true
+    },
+    {
+      "query_id": "q004",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 0.8333,
+      "recall": 0.5714,
+      "chunks_returned": 7,
+      "passed": true
+    },
+    {
+      "query_id": "q005",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 0.8875,
+      "recall": 0.6,
+      "chunks_returned": 6,
+      "passed": true
+    },
+    {
+      "query_id": "q006",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 1.0,
+      "chunks_returned": 7,
+      "passed": true
+    },
+    {
+      "query_id": "q007",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.75,
+      "chunks_returned": 7,
+      "passed": true
+    },
+    {
+      "query_id": "q008",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.6667,
+      "chunks_returned": 7,
+      "passed": true
+    },
+    {
+      "query_id": "q009",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.6667,
+      "chunks_returned": 5,
+      "passed": true
+    },
+    {
+      "query_id": "q010",
+      "source_book": "MachineLearningTomMitchell.pdf",
+      "status": "scored",
+      "precision": 0.84,
+      "recall": 1.0,
+      "chunks_returned": 7,
+      "passed": true
+    },
+    {
+      "query_id": "q011",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 1.0,
+      "chunks_returned": 7,
+      "passed": true
+    },
+    {
+      "query_id": "q012",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.6667,
+      "chunks_returned": 2,
+      "passed": true
+    },
+    {
+      "query_id": "q013",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.6667,
+      "chunks_returned": 2,
+      "passed": true
+    },
+    {
+      "query_id": "q014",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.5,
+      "chunks_returned": 2,
+      "passed": true
+    },
+    {
+      "query_id": "q015",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 0.67,
+      "recall": 0.71,
+      "chunks_returned": 6,
+      "passed": true
+    },
+    {
+      "query_id": "q016",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.8,
+      "chunks_returned": 5,
+      "passed": true
+    },
+    {
+      "query_id": "q017",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.62,
+      "chunks_returned": 5,
+      "passed": true
+    },
+    {
+      "query_id": "q018",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.8333,
+      "chunks_returned": 5,
+      "passed": true
+    },
+    {
+      "query_id": "q019",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.6667,
+      "chunks_returned": 1,
+      "passed": true
+    },
+    {
+      "query_id": "q020",
+      "source_book": "Deep_Learning_Ian_Goodfellow.pdf",
+      "status": "scored",
+      "precision": 1.0,
+      "recall": 0.5,
+      "chunks_returned": 1,
+      "passed": true
+    }
+  ]
+}

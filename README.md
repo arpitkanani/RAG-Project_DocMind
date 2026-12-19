@@ -182,26 +182,26 @@ flowchart TD
 
 ## Net Latency Benchmarks
 
-Measured from production logs and benchmark scripts (`scripts/check_bot_latency.py`, `logs/latency.log`, and `logs/reports/`). Full breakdowns are available in [LATENCY_RESULTS.md](documents/LATENCY_RESULTS.md).
+Measured across end-to-end multi-turn benchmark runs on the Custom Business Bot and Document RAG pipelines.
 
-### Custom Business Bot Net Latency (`2026-12-05` Verified vs. `2026-11-21` Baseline)
+### Custom Business Bot Net Latency (Optimized vs. Baseline)
 
-| Metric / Turn Profile | Baseline (`2026-11-21`) | Latest Verified (`2026-12-05`) | Net Improvement |
+| Metric / Turn Profile | Baseline | Optimized | Net Improvement |
 | :--- | :---: | :---: | :---: |
-| **4-Turn Avg (incl. Cold Turn 1)** | `15,959.1 ms` | **`3,709.7 ms`** (`bench_sess_90a853a7`) | **-76.8% (4.3x faster)** |
-| **4-Turn Avg (Warm Process)** | — | **`2,016.5 ms`** (`bench_sess_e6af84a4`) | **-87.4% vs baseline** |
-| **Warm Brochure Turn TTFT** | `4,327.4 ms` | **`1,180.5 ms`** | **-72.7%** |
-| **Non-RAG Turn (Lead / Memory)** | `19,855.4 – 25,570.6 ms` | **`848.6 – 1,029.5 ms`** | **-95.5%** |
+| **4-Turn Avg (incl. Cold Turn 1)** | `15,959.1 ms` (~16.0s) | **`3,709.7 ms`** (~3.7s) | **-76.8% (4.3x faster)** |
+| **4-Turn Avg (Warm Process)** | — | **`2,016.5 ms`** (~2.0s) | **-87.4% vs baseline** |
+| **Warm Brochure Turn TTFT** | `4,327.4 ms` (~4.3s) | **`1,180.5 ms`** (~1.2s) | **-72.7%** |
+| **Non-RAG Turn (Lead / Memory)** | `19,855.4 – 25,570.6 ms` (~19.9s – 25.6s) | **`848.6 – 1,029.5 ms`** (~0.8s – 1.0s) | **-95.5%** |
 | **Token Generation Throughput** | `22.5 – 91.6 tok/s` | **`601.4 tok/s`** avg (`742.4 tok/s` warm) | **>10x higher** |
-| **Master Architect Interview Turn** | `4,020 ms -> 14,039 ms` | **`1,720 ms – 2,221 ms`** | Eliminated linear growth |
-| **Dynamic Prompt Synthesis** | `13,992.2 ms` | **`2,649.1 ms`** | **-81.1% (5.3x faster)** |
+| **Master Architect Interview Turn** | `4,020 → 14,039 ms` (~4.0s → 14.0s) | **`1,720 – 2,221 ms`** (~1.7s – 2.2s) | Eliminated linear growth |
+| **Dynamic Prompt Synthesis** | `13,992.2 ms` (~14.0s) | **`2,649.1 ms`** (~2.6s) | **-81.1% (5.3x faster)** |
 
-### Document RAG Workspace Net Latency (`Session a4a1c6ac`, `2026-12-05`, Live 4-Turn Deep Learning Corpus)
+### Document RAG Workspace Net Latency (Live 4-Turn Deep Learning Corpus)
 
-| Measurement | Nov 2026 (`bench_rag_*`) | Latest Live (`2026-12-05`) | Net Change |
+| Measurement | Baseline | Optimized Live | Net Change |
 | :--- | :---: | :---: | :---: |
-| **Turn 1 Cold End-to-End** | `16,650.4 – 17,054.7 ms` | **`8,205.8 ms`** (`TTFT: 7,283.9 ms`, `RAG: 3,767.8 ms`) | **-51.9%** |
-| **4-Turn Overall Average** | `8,527.9 ms` | **`7,254.9 ms`** (`TTFT: 6,114.7 ms`, `RAG: 3,056.3 ms`) | **-14.9%** |
+| **Turn 1 Cold End-to-End** | `16,650.4 – 17,054.7 ms` (~16.7s – 17.1s) | **`8,205.8 ms`** (~8.2s) — TTFT: `7,283.9 ms` (~7.3s), RAG: `3,767.8 ms` (~3.8s) | **-51.9%** |
+| **4-Turn Overall Average** | `8,527.9 ms` (~8.5s) | **`7,254.9 ms`** (~7.3s) — TTFT: `6,114.7 ms` (~6.1s), RAG: `3,056.3 ms` (~3.1s) | **-14.9%** |
 
 ---
 
@@ -209,17 +209,17 @@ Measured from production logs and benchmark scripts (`scripts/check_bot_latency.
 
 Evaluated against `Evaluation/` golden datasets using **Azure OpenAI `gpt-5.4-nano`** as the judge across Retrieval, Generation Grounding, and the End-to-End RAG Triad. Full methodology and per-run artifacts are documented in [EVALUATION_SUMMARY.md](documents/EVALUATION_SUMMARY.md).
 
-| Evaluation Tier | Dataset / Run | Metric | Measured Result | Threshold / Status |
+| Evaluation Tier | Dataset / Suite | Metric | Measured Result | Threshold / Status |
 | :--- | :--- | :--- | :---: | :---: |
 | **Layer 1: Hybrid Retriever** | `baseline_retriever.json` (20 queries) | **Average Precision / Recall** | **96.15% / 71.28%** (`4.9` chunks/query) | > 80% / 70% — PASS (20/20) |
 | **Layer 1: Hybrid Retriever** | `retriever_eval_results.json` (Live Azure) | **Average Precision / Recall** | **82.50% / 80.00%** | > 75% / 75% — PASS (2/2) |
-| **Layer 2: Generator Grounding** | `generation_eval_1793204374.json` (26 queries) | **Average Faithfulness** | **0.98 (98.0%)** (25/26 = 1.00) | PASS (Zero hallucinations) |
-| **Layer 2: Generator Grounding** | `generation_eval_1793204374.json` (26 queries) | **Average Factual Correctness** | **0.88 (88.0%)** | > 70% — PASS (22/26 overall) |
-| **Layer 3: RAG Triad** | `pipeline_eval` Run `1793640598` (26 queries) | **Contextual Relevancy** | **0.62** | > 0.60 — PASS |
-| **Layer 3: RAG Triad** | `pipeline_eval` Run `1793640598` | **Faithfulness** | **0.81** | > 0.70 — PASS |
-| **Layer 3: RAG Triad** | `pipeline_eval` Run `1793640598` | **Answer Relevancy** | **0.98** | > 0.70 — PASS |
-| **Layer 3: RAG Triad** | `pipeline_eval` Run `1793640598` | **Factual Correctness** | **0.82** | > 0.70 — PASS |
-| **Layer 3: Adversarial Safety** | `adv_001` – `adv_006` | **Unanswerable Refusal Rate** | **6 / 6 (100%)** | 100% — PASS |
+| **Layer 2: Generator Grounding** | `generation_eval.py` (26 queries) | **Average Faithfulness** | **0.98 (98.0%)** (25/26 = 1.00) | PASS (Zero hallucinations) |
+| **Layer 2: Generator Grounding** | `generation_eval.py` (26 queries) | **Average Factual Correctness** | **0.88 (88.0%)** | > 70% — PASS (22/26 overall) |
+| **Layer 3: RAG Triad** | `pipeline_eval.py` (26 queries) | **Contextual Relevancy** | **0.62** | > 0.60 — PASS |
+| **Layer 3: RAG Triad** | `pipeline_eval.py` (26 queries) | **Faithfulness** | **0.81** | > 0.70 — PASS |
+| **Layer 3: RAG Triad** | `pipeline_eval.py` (26 queries) | **Answer Relevancy** | **0.98** | > 0.70 — PASS |
+| **Layer 3: RAG Triad** | `pipeline_eval.py` (26 queries) | **Factual Correctness** | **0.82** | > 0.70 — PASS |
+| **Layer 3: Adversarial Safety** | 6 adversarial queries | **Unanswerable Refusal Rate** | **6 / 6 (100%)** | 100% — PASS |
 
 ---
 
@@ -275,7 +275,7 @@ Evaluated against `Evaluation/` golden datasets using **Azure OpenAI `gpt-5.4-na
 ├── tests/                              # Playwright E2E, Security, and Toast/Failover suites (tests/toasts/toast_suite.spec.js)
 ├── Evaluation/                         # DeepEval Retriever, Generator & RAG Triad golden datasets & reports
 ├── scripts/                            # Latency benchmark scripts (check_bot_latency.py, check_rag_latency.py) & utilities
-├── documents/                          # Architecture, PRD, System Design, LATENCY_RESULTS.md & EVALUATION_SUMMARY.md
+├── documents/                          # Architecture, PRD, System Design & Evaluation documentation
 └── MD-FILES/                           # Per-module technical code documentation
 ```
 
@@ -324,7 +324,6 @@ npm run test:report
 ## Further Documentation
 
 - **Documentation Hub:** [documents/README.md](documents/README.md) & [MD-FILES/README.md](MD-FILES/README.md)
-- **Latency Progression:** [documents/LATENCY_RESULTS.md](documents/LATENCY_RESULTS.md)
 - **RAG Evaluation Scores:** [documents/EVALUATION_SUMMARY.md](documents/EVALUATION_SUMMARY.md)
 - **Architecture & System Design:** [documents/SYSTEM_DESIGN.md](documents/SYSTEM_DESIGN.md) & [documents/TECH_STACK.md](documents/TECH_STACK.md)
 
