@@ -48,7 +48,7 @@ class UploadJobManager:
             except Exception as e:
                 logging.exception("Unexpected error in ingestion queue worker loop: %s", e)
 
-    def submit_job(self, task_builder: Callable[[str], None], initial_message: str = "Processing...") -> str:
+    def submit_job(self, task_builder: Callable[[str], None], initial_message: str = "Processing...", user_id: Optional[str] = None) -> str:
         """
         Creates a job and enqueues it for sequential execution.
         """
@@ -63,6 +63,7 @@ class UploadJobManager:
                 "message": msg,
                 "result": None,
                 "error": None,
+                "user_id": str(user_id) if user_id else None,
             }
         self._queue.put((lambda: task_builder(job_id), job_id))
         return job_id

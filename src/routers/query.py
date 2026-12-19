@@ -145,6 +145,7 @@ async def query(
                 )
 
         async def event_generator():
+            yield ": keep-alive\n\n"
             graph = getattr(raw_request.app.state, "rag_graph", rag_graph)
             active_q = await QueryManager.start_query(
                 user_id=user_id,
@@ -157,7 +158,11 @@ async def query(
             queue = active_q.add_subscriber()
             try:
                 while True:
-                    event = await queue.get()
+                    try:
+                        event = await asyncio.wait_for(queue.get(), timeout=20.0)
+                    except asyncio.TimeoutError:
+                        yield ": keep-alive\n\n"
+                        continue
                     yield f"data: {json.dumps(event)}\n\n"
                     if event.get("type") in ("done", "error"):
                         break

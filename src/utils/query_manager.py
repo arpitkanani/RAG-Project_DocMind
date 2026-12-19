@@ -31,7 +31,12 @@ from src.graph.builder import rag_graph
 from src.logger import logging, log_latency
 from src.utils.helpers import extract_text
 from src.utils.perf import log_perf_kv, mask_pii
-from src.utils.rate_limiter import LLMRateLimitError
+from src.utils.rate_limiter import (
+    LLMRateLimitError,
+    classify_rate_limit,
+    get_rate_limit_message,
+    is_rate_limit_error,
+)
 
 # Stage labels for status events
 _STAGE_LABELS = {
@@ -546,7 +551,11 @@ class QueryManager:
         except Exception as exc:
             logging.exception("Exception in background query workflow for session %s", session_id)
             err_str = str(exc).lower()
-            if "embedding" in err_str and "unavailable" in err_str:
+            if is_rate_limit_error(exc):
+                kind = classify_rate_limit(exc)
+                msg = get_rate_limit_message(kind)
+                code = f"llm_rate_limit_{kind}"
+            elif "embedding" in err_str and "unavailable" in err_str:
                 msg = "The embedding model is unavailable. You can switch the embedding model in Settings."
                 code = "embedding_unavailable"
             elif "vector dimension" in err_str or "dimension error" in err_str or "mismatch" in err_str:

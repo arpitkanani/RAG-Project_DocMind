@@ -5,6 +5,7 @@
 
 :root {
   --navbar-height: 70px;
+  --forest-green-hover: #1c3d2f;
 }
 
 /* ══════════════════════ GLOBAL SCROLLBAR VISUAL HIDING & OVERFLOW CONTAINMENT ══════════════════════ */
@@ -53,7 +54,7 @@ nav {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: #1c3d2f;
   color: #FFFFFF;
   display: grid;
   place-items: center;
@@ -61,7 +62,7 @@ nav {
   font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.02em;
-  box-shadow: 0 2px 6px rgba(41, 53, 45, 0.2);
+  box-shadow: 0 2px 6px rgba(28, 61, 47, 0.25);
   border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
@@ -89,8 +90,8 @@ nav {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background-color: var(--forest-charcoal);
-  color: var(--bg-ivory);
+  background-color: #1c3d2f;
+  color: #FFFFFF;
   display: grid;
   place-items: center;
   font-family: var(--font-body);
@@ -98,7 +99,7 @@ nav {
   font-weight: 800;
   letter-spacing: 0.05em;
   border: 1px solid rgba(188, 112, 79, 0.3);
-  box-shadow: 0 3px 8px rgba(41, 53, 45, 0.15);
+  box-shadow: 0 3px 8px rgba(28, 61, 47, 0.2);
 }
 
 /* Center Nav Links with Right-to-Left Sliding Hover Underline */
@@ -119,6 +120,8 @@ nav {
   font-weight: 600;
   padding: 4px 0;
   transition: color 0.25s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .nav-menu-link::after {
@@ -184,6 +187,7 @@ nav {
   border: 1.5px solid var(--forest-charcoal, #29352D);
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   line-height: 1;
   box-sizing: border-box;
   position: relative;
@@ -199,7 +203,7 @@ nav {
   left: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -249,6 +253,7 @@ nav {
   border: 1px solid transparent;
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   line-height: 1;
   box-sizing: border-box;
   box-shadow: 0 3px 10px rgba(188, 112, 79, 0.2);
@@ -267,7 +272,7 @@ nav {
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;
@@ -305,8 +310,46 @@ nav {
   border: 1px solid var(--border-warm);
   box-sizing: border-box;
   white-space: nowrap;
+  flex-shrink: 0;
   line-height: 1;
   box-shadow: 0 1px 4px rgba(41, 53, 45, 0.04);
+}
+
+/* Medium Viewport Layout: 901px - 1260px (Split-Screen / Sidebar Open) */
+@media (min-width: 901px) and (max-width: 1260px) {
+  nav {
+    padding: 0.75rem 1.25rem !important;
+  }
+  .logo-stacked-brand {
+    padding-right: 12px !important;
+    gap: 8px !important;
+  }
+  .logo-brand-wordmark {
+    font-size: 1.05rem !important;
+  }
+  .nav-menu {
+    gap: 12px !important;
+  }
+  .nav-menu-link {
+    font-size: 0.83rem !important;
+    padding: 2px 0 !important;
+  }
+  .nav-right {
+    gap: 8px !important;
+  }
+  #navUserBadge {
+    display: none !important;
+  }
+  .nav-link-primary {
+    padding: 0.4rem 0.85rem !important;
+    font-size: 0.80rem !important;
+    height: 34px !important;
+  }
+  .nav-link-ghost {
+    padding: 0.4rem 0.85rem !important;
+    font-size: 0.80rem !important;
+    height: 34px !important;
+  }
 }
 
 /* Mobile Nav Toggle & Hamburger Bars */
@@ -458,7 +501,7 @@ nav {
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;
@@ -500,7 +543,7 @@ nav {
   left: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -636,13 +679,14 @@ nav {
   width: 22px;
   height: 22px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.16);
+  background: #1c3d2f;
   color: #FFFFFF;
   font-size: 0.64rem;
   font-weight: 700;
   display: grid;
   place-items: center;
   letter-spacing: -0.02em;
+  border: 1px solid rgba(255, 255, 255, 0.15);
 }
 
 .mockup-sidebar-nav {
@@ -1096,7 +1140,7 @@ nav {
   left: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -1388,7 +1432,7 @@ hr.section-divider {
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;
@@ -1421,7 +1465,7 @@ hr.section-divider {
   left: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.32s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -1582,7 +1626,7 @@ hr.section-divider {
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;
@@ -1809,7 +1853,7 @@ hr.section-divider {
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;
@@ -2130,7 +2174,7 @@ hr.section-divider {
   background: var(--surface-white);
   border: 1px solid var(--border-warm);
   border-radius: var(--radius-xl);
-  padding: 2.2rem;
+  padding: 1.6rem 2rem 2rem;
   width: 100%;
   max-width: 480px;
   box-shadow: var(--shadow-elevated);
@@ -2138,24 +2182,61 @@ hr.section-divider {
   animation: slideUp 0.25s ease-out;
 }
 
+/* Modal Header */
+.landing-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid rgba(41, 53, 45, 0.08);
+}
+
+.landing-modal-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.landing-modal-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--terracotta);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-heading, 'Lora', serif);
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.landing-modal-title {
+  font-family: var(--font-heading, 'Lora', serif);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--forest-charcoal);
+  margin: 0;
+}
+
 .landing-modal-close {
-  position: absolute;
-  top: 1.2rem;
-  right: 1.2rem;
-  background: none;
-  border: none;
+  width: 32px;
+  height: 32px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-warm);
   color: var(--text-muted);
   cursor: pointer;
-  padding: 6px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  transition: all 0.15s ease;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
 }
 
 .landing-modal-close:hover {
-  background: var(--surface-soft);
+  background: var(--border-warm);
   color: var(--forest-charcoal);
+  transform: rotate(90deg);
 }
 
 .auth-tabs {
@@ -2164,7 +2245,7 @@ hr.section-divider {
   padding: 4px;
   border-radius: var(--radius-pill);
   gap: 4px;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.35rem;
   border: 1px solid var(--border-warm);
 }
 
@@ -2291,7 +2372,7 @@ hr.section-divider {
   right: 0;
   width: 0%;
   height: 100%;
-  background-color: var(--forest-charcoal, #29352D);
+  background-color: var(--forest-green-hover, #244837);
   z-index: -1;
   transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   border-radius: inherit;
@@ -2431,7 +2512,7 @@ footer {
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 900px) {
   nav {
     padding: 0.85rem 1.4rem;
   }

@@ -16,6 +16,7 @@ from src.utils.helpers import (
 )
 from src.schemas import YouTubeRequest
 from src.utils.job_manager import upload_job_manager
+from src.utils.security_rate_limiter import rate_limit
 from src.utils.youtube_helper import extract_video_id
 
 router = APIRouter(tags=["YouTube"])
@@ -107,7 +108,7 @@ def _run_youtube_job(
         upload_job_manager.mark_failed(job_id, user_msg)
 
 
-@router.post("/youtube")
+@router.post("/youtube", dependencies=[Depends(rate_limit(10, 60, "youtube_ingest"))])
 async def process_youtube(
     request: YouTubeRequest,
     background_tasks: BackgroundTasks,
@@ -157,6 +158,7 @@ async def process_youtube(
                 deleted_duplicates,
             ),
             initial_message="Fetching and processing transcript...",
+            user_id=user_id,
         )
 
         return {"job_id": job_id, "status": "processing", "video_id": video_id}

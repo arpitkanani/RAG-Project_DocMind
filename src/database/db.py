@@ -259,12 +259,17 @@ def init_db(sql_path: str = "database/init.sql") -> None:
                 initial_greeting    TEXT NOT NULL DEFAULT '',
                 booking_contact     TEXT DEFAULT '',
                 status              TEXT NOT NULL DEFAULT 'active',
+                expires_at          TIMESTAMPTZ NOT NULL DEFAULT (now() + INTERVAL '90 days'),
+                last_renewed_at     TIMESTAMPTZ DEFAULT now(),
                 created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
                 updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
             );
         """)
+        _safe_exec("ALTER TABLE deployed_bots ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ DEFAULT (now() + INTERVAL '90 days');")
+        _safe_exec("ALTER TABLE deployed_bots ADD COLUMN IF NOT EXISTS last_renewed_at TIMESTAMPTZ DEFAULT now();")
         _safe_exec("CREATE INDEX IF NOT EXISTS idx_deployed_bots_admin ON deployed_bots(admin_id);")
         _safe_exec("CREATE INDEX IF NOT EXISTS idx_deployed_bots_status ON deployed_bots(status);")
+        _safe_exec("CREATE INDEX IF NOT EXISTS idx_deployed_bots_expires_at ON deployed_bots(expires_at);")
 
         _safe_exec("""
             CREATE TABLE IF NOT EXISTS bot_chat_sessions (
@@ -289,6 +294,7 @@ def init_db(sql_path: str = "database/init.sql") -> None:
             );
         """)
         _safe_exec("CREATE INDEX IF NOT EXISTS idx_bot_messages_session ON bot_messages(session_id);")
+        _safe_exec("CREATE INDEX IF NOT EXISTS idx_bot_messages_session_id_desc ON bot_messages(session_id, id DESC);")
 
         _safe_exec("""
             CREATE TABLE IF NOT EXISTS bot_leads (
@@ -310,6 +316,7 @@ def init_db(sql_path: str = "database/init.sql") -> None:
         _safe_exec("ALTER TABLE bot_leads ADD COLUMN IF NOT EXISTS session_id TEXT;")
         _safe_exec("CREATE INDEX IF NOT EXISTS idx_bot_leads_bot ON bot_leads(bot_id);")
         _safe_exec("CREATE INDEX IF NOT EXISTS idx_bot_leads_session ON bot_leads(session_id);")
+        _safe_exec("CREATE INDEX IF NOT EXISTS idx_bot_leads_bot_sess_created ON bot_leads(bot_id, session_id, created_at DESC);")
 
         _safe_exec("""
             INSERT INTO users (id, username, email, name, is_verified, is_active)

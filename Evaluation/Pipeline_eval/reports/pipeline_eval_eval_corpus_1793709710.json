@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-11-03 18:17:52",
+  "status": "partial",
+  "collection_name": "eval_corpus",
+  "judge_model": "Azure OpenAI (gpt-5.4-nano)",
+  "total_queries_target": 26,
+  "queries_evaluated": 6,
+  "total": 6,
+  "passed": 1,
+  "failed": 5,
+  "pass_rate": 0.1667,
+  "rag_triad_averages": {
+    "contextual_relevancy": 0.5155,
+    "faithfulness": 0.1667,
+    "answer_relevancy": 0.9667
+  },
+  "factual_correctness_average": 0.7667,
+  "results": [
+    {
+      "query_id": "q001",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.7209,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.8,
+      "correctness": 0.4,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.72 because the retrieval context directly lists key suitability characteristics\u2014e.g., \u201cDecision tree learning is generally best suited to problems with the following characteristics,\u201d with \u201cInstances are represented by attribute-value pairs,\u201d \u201cThe easiest situation\u2026 when each attribute takes on a small number of disjoint possible values,\u201d and \u201cThe target function has discrete output values.\u201d It also notes practical fit/limits like \u201cDecision trees\u2026 struggle to solve some problems\u2026 [with] non-axis-aligned decision boundary,\u201d and overfitting control (\u201cSection 3.7 discusses\u2026 overfitting\u2026 rule post-pruning\u201d). However, some retrieved statements are less directly about suitability (e.g., \u201cThis is about\u2026 Occam\u2019s razor\u201d and \u201cThis is about the BACKPROPAGATION algorithm for ANN learning\u201d), which reduces the overall alignment.",
+        "faithfulness": "Metric error: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+        "answer_relevancy": "The score is 0.80 because the response is largely on-topic for decision tree suitability, but it falls short of being fully relevant: one statement focuses on output type (categorical vs. otherwise) rather than directly describing the key characteristics that make a problem a good fit for decision tree learning.",
+        "correctness": "The expected output\u2019s primary claims include: fixed attribute-value representation, discrete target outputs, need for disjunctive descriptions, and robustness to noisy data including errors or missing attribute values. The actual output accurately reflects the first three core points (fixed attributes, limited/discrete domains, and discrete categorical target class) but omits the disjunctive description requirement and the robustness to noisy data/missing values. Since these are key factual elements from the expected output, the omission warrants a low-to-moderate score rather than full credit."
+      },
+      "actual_output": "- **Attribute\u2011value representation**: instances are described by a fixed set of attributes.\n\n- **Limited, discrete attribute domains**: each attribute takes on a small number of distinct values (real\u2011valued attributes can be handled with extensions).\n\n- **Discrete target class**: the function to learn outputs categorical (e.g., yes/no) values."
+    },
+    {
+      "query_id": "q002",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.5116,
+      "faithfulness": 0.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.8,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.51 because the retrieval context largely answers the question by stating that \u201cID3 uses the information gain measure to select among the candidate attributes at each step while growing the tree\u201d and that \u201cID3 determines the information gain for each candidate attribute \u2026 then selects the one with highest information gain,\u201d repeating that \u201cThe entire process is repeated \u2026 to select the best attribute to test at that point in the tree.\u201d However, some parts are less general or overly specific (e.g., \u201cOutlook is selected as the decision attribute for the root node\u201d and example-specific gains), so it\u2019s not fully comprehensive for every node in all cases.",
+        "faithfulness": "Metric error: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output, so the response fully stayed on-topic and directly addressed how ID3 selects the splitting attribute at each node (via information gain).",
+        "correctness": "The expected output\u2019s key claims are that ID3 builds the tree top-down greedily, evaluates every remaining attribute at each node using a statistical test, selects the attribute with the highest information gain, creates a branch for each possible value of that attribute, and recurses on the corresponding subset. The actual output accurately covers computing information gain for every candidate attribute, selecting the highest information gain at the node, and repeating recursively on the subset reaching each child node. It does not explicitly mention the top-down greedy construction or the creation of branches for each possible attribute value, but these omissions are not direct factual contradictions. Overall alignment is strong with minor missing details."
+      },
+      "actual_output": "- **Compute information gain** for every candidate attribute by measuring the reduction in entropy (impurity) of the training examples after splitting on that attribute.\n\n- **Select the attribute with the highest information gain** and use it as the test at the current node.\n\n- Repeat the process recursively for each child node, evaluating attributes on the subset of examples that reach that node."
+    },
+    {
+      "query_id": "q003",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.4783,
+      "faithfulness": 0.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.8,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.48 because the context only partially answers the question: it does define entropy (e.g., \u201cEntropy(S) = - \u03a3_i p_i log_2(p_i)\u201d and \u201cEntropy is a measure of impurity in a collection of training examples\u201d), but much of the retrieval material is about related decision-tree criteria/algorithms rather than entropy\u2019s definition/meaning (e.g., \u201cINFORMATION GAIN MEASURES THE EXPECTED REDUCTION IN ENTROPY\u201d and \u201cID3 is a greedy algorithm\u2026\u201d, plus \u201cThis entropy measure\u2026 is used in the CN2 algorithm\u201d).",
+        "faithfulness": "Metric error: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output, so nothing detracted from answering how entropy is defined for a set of examples and what it represents.",
+        "correctness": "The actual output correctly states the entropy formula for a set S with class proportions p_i and uses log base 2, matching the expected definition. It also accurately reflects the representation as the expected number of bits to encode the class label of a randomly chosen example, aligning with the expected \u201cminimum number of bits needed on average.\u201d However, it omits the additional expected properties that entropy is zero when all examples belong to one class and maximal when classes are evenly distributed. This omission is a partial mismatch but does not contradict any key facts from the expected output."
+      },
+      "actual_output": "- **Definition:** For a set of examples\u202fS, entropy is  \n\\[\n\\text{Entropy}(S)= -\\sum_{i=1}^{c} p_i \\log_2 p_i\n\\]\nwhere \\(p_i\\) is the proportion of examples in\u202fS belonging to class\u202f\\(i\\) (for a binary target, \\(p_+\\) and \\(p_-\\)).\n\n- **What it represents:** It measures the expected number of bits needed to encode the class label of a randomly chosen example from\u202fS, i.e., the impurity or uncertainty of the class distribution within the set."
+    },
+    {
+      "query_id": "q004",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.4211,
+      "faithfulness": 0.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.42 because the context does compare the algorithms\u2019 outputs and explicitly notes a limitation difference: \u201cFIND-S outputs a hypothesis\u2026 consistent with the training examples, but this is just one of many hypotheses\u2026 equally well,\u201d while \u201cthe key idea in the CANDIDATE-ELIMINATION algorithm is to output\u2026 the set of all hypotheses consistent with the training examples.\u201d However, it only partially answers the question \u201cwhat problem\u2026 does [candidate-elimination] solve that FIND-S does not,\u201d since it also shifts to broader discussion like \u201caddresses several of the limitations of FIND-S\u201d and even claims \u201ccompletely unable to generalize beyond the observed examples,\u201d without clearly pinpointing the specific problem FIND-S fails to handle.",
+        "faithfulness": "Metric error: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output (no listed irrelevant reasons), so the response is fully aligned with the input question.",
+        "correctness": "The expected output\u2019s primary claims are that FIND-S outputs only a single hypothesis consistent with training data, while candidate-elimination outputs a compact description of the entire version space (all consistent hypotheses) without enumerating every hypothesis. The actual output accurately reflects both: it states FIND-S returns only one most-specific consistent hypothesis and that candidate-elimination maintains the full version space via S and G boundaries, describing uncertainty. It does not contradict any key facts and provides true elaboration consistent with the context, so it aligns strongly with the evaluation steps."
+      },
+      "actual_output": "- **Provides the full version space**: Candidate\u2011Elimination computes and maintains the set of all hypotheses consistent with the training data (the S and G boundaries), giving a description of the learner\u2019s uncertainty.\n\n- **Overcomes FIND\u2011S\u2019s limitation**: FIND\u2011S returns only a single most\u2011specific consistent hypothesis, ignoring the many other possible hypotheses that also fit the data."
+    },
+    {
+      "query_id": "q005",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.6,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.60 because the context includes the key MAP definition via Bayes\u2019 theorem\u2014e.g., \u201ch* = argmax_{h\u2208H} P(h|D) = argmax_{h\u2208H} P(D|h) P(h)\u201d and notes \u201cP(D) is dropped because it is a constant independent of h\u201d\u2014but it also contains many unrelated algorithm/motivation fragments (e.g., \u201cMAP LEARNING algorithm, BRUTE-FORCE\u201d and \u201cBayes optimal classifier\u2026 weighted by their posterior probabilities\u201d) without consistently focusing on the definition.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output (no distractions or off-topic content), so the response fully stays aligned with defining a MAP hypothesis via Bayes' theorem.",
+        "correctness": "The expected output\u2019s primary claims are that MAP selects the hypothesis h in H maximizing P(h|D), that Bayes\u2019 theorem yields the equivalent maximization of P(D|h)P(h), and that P(D) is constant and can be dropped. The actual output includes the argmax over P(h|D), rewrites it as argmax over P(D|h)P(h), and explicitly notes that P(D) is omitted because it is constant with respect to h. No key factual statements are missing or contradicted, and the elaboration matches the context."
+      },
+      "actual_output": "- **Definition:**  \n\\[\nh_{\\text{MAP}} = \\arg\\max_{h \\in H} P(h \\mid D)\n= \\arg\\max_{h \\in H} P(D \\mid h)\\,P(h)\n\\]\n(The term \\(P(D)\\) is omitted because it is constant with respect to \\(h\\).)"
+    },
+    {
+      "query_id": "q006",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.3611,
+      "faithfulness": 0.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.6,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.36 because the retrieval context largely fails to answer the naming question, with many excerpts only discussing unrelated topics like performance or applications (e.g., \u201ccomparable to that of neural network and decision tree learning\u201d and \u201capply the naive Bayes classifier... classifying days\u201d). However, it does contain the key rationale: \u201cIt is called \u2018naive\u2019 because it incorporates the simplifying assumption that attribute values are conditionally independent, given the classification of the instance,\u201d and \u201cThe naive Bayes classifier is based on the simplifying assumption that the attribute values are conditionally independent given the target value.\u201d Since only a subset directly explains the \u201cnaive\u201d naming, overall relevancy is limited.",
+        "faithfulness": "Metric error: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output (the irrelevant list is empty), so the response fully stayed on-topic for explaining why Naive Bayes is called \u201cnaive.\u201d",
+        "correctness": "The expected output\u2019s primary claim is that \u201cnaive\u201d refers to assuming conditional independence of attribute values given the target class, that this assumption rarely holds exactly, and that despite this the classifier can still output MAP classification when the assumption is satisfied and often performs well approximately. The actual output includes the conditional independence simplifying assumption and notes it may not hold in reality, but it omits the MAP classification detail and the \u201coften performs well even when approximately true\u201d aspect. No factual contradiction is present, but key expected claims are missing."
+      },
+      "actual_output": "- **Because it assumes that all attribute values are conditionally independent given the class label**, a simplifying (na\u00efve) assumption that may not hold in reality."
+    }
+  ]
+}

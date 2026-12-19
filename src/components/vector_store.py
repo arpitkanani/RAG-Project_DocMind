@@ -45,8 +45,15 @@ def _is_remote_qdrant_up(url: str, api_key: str | None = None, timeout: float = 
     try:
         parsed = urllib.parse.urlparse(url)
         if parsed.scheme == "https":
-            client = QdrantClient(url=url, api_key=api_key, timeout=timeout, check_compatibility=False)
-            client.get_collections()
+            client = _get_remote_client(url, api_key)
+            colls = client.get_collections()
+            try:
+                from src.components.retriever import _COLLECTION_EXISTS_CACHE
+                ts_now = time.time()
+                for c in colls.collections:
+                    _COLLECTION_EXISTS_CACHE[c.name] = ts_now
+            except Exception:
+                pass
             _QDRANT_UP_CACHE[url] = (now, True)
             return True
         else:

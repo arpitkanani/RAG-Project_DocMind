@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS deployed_bots (
     initial_greeting    TEXT NOT NULL DEFAULT '',
     booking_contact     TEXT DEFAULT '',
     status              TEXT NOT NULL DEFAULT 'active',
+    expires_at          TIMESTAMPTZ NOT NULL DEFAULT (now() + INTERVAL '90 days'),
+    last_renewed_at     TIMESTAMPTZ DEFAULT now(),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -144,12 +146,15 @@ CREATE INDEX IF NOT EXISTS idx_attachments_session_id ON attachments(session_id)
 CREATE INDEX IF NOT EXISTS idx_attachments_session_created ON attachments(session_id, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_deployed_bots_admin ON deployed_bots(admin_id);
 CREATE INDEX IF NOT EXISTS idx_deployed_bots_status ON deployed_bots(status);
+CREATE INDEX IF NOT EXISTS idx_deployed_bots_expires_at ON deployed_bots(expires_at);
 CREATE INDEX IF NOT EXISTS idx_bot_chat_sessions_bot ON bot_chat_sessions(bot_id);
 CREATE INDEX IF NOT EXISTS idx_bot_chat_sessions_user_lookup ON bot_chat_sessions(customer_id, bot_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_bot_chat_sessions_name_lookup ON bot_chat_sessions(customer_name, bot_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_bot_messages_session ON bot_messages(session_id);
+CREATE INDEX IF NOT EXISTS idx_bot_messages_session_id_desc ON bot_messages(session_id, id DESC);
 CREATE INDEX IF NOT EXISTS idx_bot_leads_bot ON bot_leads(bot_id);
 CREATE INDEX IF NOT EXISTS idx_bot_leads_session ON bot_leads(session_id);
+CREATE INDEX IF NOT EXISTS idx_bot_leads_bot_sess_created ON bot_leads(bot_id, session_id, created_at DESC);
 
 -- Default guest account
 INSERT INTO users (id, username, email, name, is_verified, is_active)

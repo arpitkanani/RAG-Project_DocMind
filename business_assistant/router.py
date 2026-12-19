@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 import uuid
 from typing import Any, Dict, List, Optional
 import httpx
@@ -28,6 +29,7 @@ from pydantic import BaseModel
 
 from business_assistant.agent import BusinessBotChatSession
 from business_assistant.architect import MasterArchitectInterview
+from business_assistant.cache import get_cached_bot, set_cached_bot, invalidate_bot_cache
 from business_assistant.prompts import generate_dynamic_prompt_with_azure
 from business_assistant.scraper import scrape_single_url, scrape_multiple_urls
 from src.auth import (
@@ -37,7 +39,15 @@ from src.auth import (
 )
 from src.database.db import get_db_cursor
 from src.logger import logging
+from src.utils.perf import log_perf_kv
 from src.components.vector_store import VectorStore
+from src.utils.security_rate_limiter import rate_limit
+from src.utils.ws_manager import (
+    WS_IDLE_TIMEOUT_SECONDS,
+    register_ws_connection,
+    spawn_ws_ping_task,
+    unregister_ws_connection,
+)
 from langchain_core.documents import Document
 from src.utils.helpers import read_template
 
@@ -164,7 +174,7 @@ async def _call_vision_provider(
         if not google_key:
             raise FatalVisionError("GOOGLE_API_KEY not configured.")
 
-        gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+        gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent?key={google_key}"
         payload = {
             "contents": [
@@ -454,8 +464,8 @@ class ScrapeUrlRequest(BaseModel):
     urls: Optional[List[str]] = None
 
 
-@router.post("/api/business-bot/scrape-url")
-@router.post("/api/business-bot/admin/scrape-url")
+@router.post("/api/business-bot/scrape-url", dependencies=[Depends(rate_limit(6, 60, "admin_scrape_url"))])
+@router.post("/api/business-bot/admin/scrape-url", dependencies=[Depends(rate_limit(6, 60, "admin_scrape_url"))])
 async def api_scrape_url(body: ScrapeUrlRequest, admin: dict = Depends(get_current_admin)):
     """Scrapes one or multiple webpages without recursive link crawling."""
     urls_to_scrape = []
@@ -514,6 +524,14 @@ async def api_upload_brochures(
     if len(files) > max_files:
         raise HTTPException(status_code=400, detail=f"Maximum {max_files} brochure PDFs allowed.")
 
+    if bot_id:
+        with get_db_cursor(commit=False) as cur:
+            cur.execute("SELECT admin_id FROM deployed_bots WHERE bot_id = %s LIMIT 1", (bot_id,))
+            bot_row = cur.fetchone()
+            if bot_row and str(bot_row.get("admin_id")) != str(admin["id"]):
+                logging.warning("Unauthorized brochure upload attempt by admin %s on bot %s", admin["id"], bot_id)
+                raise HTTPException(status_code=403, detail="Forbidden: You do not own this business assistant.")
+
     assigned_bot_id = bot_id or f"bot_{uuid.uuid4().hex[:8]}"
     collection_name = f"biz_{assigned_bot_id}"
 
@@ -530,24 +548,55 @@ async def api_upload_brochures(
     )
 
     for file in files:
-        if not file.filename.lower().endswith(allowed_exts):
+        from src.utils.file_helper import sanitize_filename, validate_magic_bytes
+        clean_filename = sanitize_filename(file.filename or "brochure.pdf")
+        if not clean_filename.lower().endswith(allowed_exts):
             raise HTTPException(
                 status_code=400,
                 detail=f"File '{file.filename}' is not supported. Allowed formats: {', '.join(allowed_exts)}.",
             )
 
-        content_bytes = await file.read()
-        size_mb = len(content_bytes) / (1024 * 1024)
-        if size_mb > max_size_mb:
-            raise HTTPException(
-                status_code=400,
-                detail=f"File '{file.filename}' ({size_mb:.1f}MB) exceeds the {max_size_mb}MB limit.",
-            )
+        # Stream chunked reads (64KB chunks) with strict size accumulator
+        chunk_size = 64 * 1024
+        chunks = []
+        total_size = 0
+        max_bytes = int(max_size_mb * 1024 * 1024)
+        first_chunk = True
+
+        while True:
+            chunk = await file.read(chunk_size)
+            if not chunk:
+                break
+            total_size += len(chunk)
+            if total_size > max_bytes:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"File '{clean_filename}' exceeds the maximum allowed size of {max_size_mb}MB.",
+                )
+            if first_chunk:
+                if not validate_magic_bytes(chunk, clean_filename):
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"File '{clean_filename}' signature does not match valid PDF document format.",
+                    )
+                first_chunk = False
+            chunks.append(chunk)
+
+        if total_size == 0:
+            raise HTTPException(status_code=400, detail=f"File '{clean_filename}' is empty.")
+
+        content_bytes = b"".join(chunks)
+        size_mb = total_size / (1024 * 1024)
 
         # Extract text via PyMuPDF + Smart Multi-Tier Vision OCR
         file_text = ""
         try:
             doc = fitz.open(stream=content_bytes, filetype="pdf")
+            if doc.page_count > 150:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"File '{clean_filename}' exceeds the 150-page limit (document contains {doc.page_count} pages).",
+                )
             for page_num, page in enumerate(doc, start=1):
                 page_text = page.get_text() or ""
                 images_on_page = page.get_images()
@@ -604,6 +653,7 @@ async def api_upload_brochures(
             vs = VectorStore(collection_name=collection_name)
             vs.add_documents(chunks=all_docs)
             rag_indexed = True
+            invalidate_bot_cache(assigned_bot_id)
             logging.info("Successfully indexed %d chunks for collection %s", len(all_docs), collection_name)
         except Exception as ing_err:
             logging.warning(
@@ -721,6 +771,7 @@ async def api_save_draft_bot(body: DeployBotRequest, admin: dict = Depends(get_c
         )
 
     _ACTIVE_BOT_IDS_CACHE.add(body.bot_id)
+    invalidate_bot_cache(body.bot_id)
     logging.info("[Save Draft Bot] Admin '%s' saved draft bot '%s' (%s)", admin["username"], body.bot_id, body.business_name)
     return {
         "success": True,
@@ -732,7 +783,7 @@ async def api_save_draft_bot(body: DeployBotRequest, admin: dict = Depends(get_c
 @router.post("/api/business-bot/deploy")
 @router.post("/api/business-bot/admin/deploy")
 async def api_deploy_bot(body: DeployBotRequest, admin: dict = Depends(get_current_admin)):
-    """Deploys a custom business bot, strictly binding it to the current admin."""
+    """Deploys a custom business bot, strictly binding it to the current admin with 90-day retention."""
     admin_id = admin["id"]
     summary = body.business_summary or body.summary or f"AI Customer Assistant for {body.business_name}"
     prompt = body.dynamic_prompt or body.system_prompt or ""
@@ -744,9 +795,10 @@ async def api_deploy_bot(body: DeployBotRequest, admin: dict = Depends(get_curre
             INSERT INTO deployed_bots (
                 bot_id, admin_id, business_name, persona_name, business_summary,
                 website_url, website_data, pdf_attachments, finalized_blueprint,
-                dynamic_prompt, initial_greeting, booking_contact, status, updated_at
+                dynamic_prompt, initial_greeting, booking_contact, status,
+                expires_at, last_renewed_at, updated_at
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'active', now())
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'active', now() + INTERVAL '90 days', now(), now())
             ON CONFLICT (bot_id) DO UPDATE SET
                 business_name = EXCLUDED.business_name,
                 persona_name = EXCLUDED.persona_name,
@@ -759,7 +811,9 @@ async def api_deploy_bot(body: DeployBotRequest, admin: dict = Depends(get_curre
                 initial_greeting = EXCLUDED.initial_greeting,
                 booking_contact = EXCLUDED.booking_contact,
                 status = 'active',
-                updated_at = now();
+                expires_at = COALESCE(deployed_bots.expires_at, now() + INTERVAL '90 days'),
+                updated_at = now()
+            RETURNING expires_at;
             """,
             (
                 body.bot_id,
@@ -776,13 +830,18 @@ async def api_deploy_bot(body: DeployBotRequest, admin: dict = Depends(get_curre
                 body.booking_contact or "",
             ),
         )
+        row = cur.fetchone()
+        expires_at_iso = row["expires_at"].isoformat() if row and row.get("expires_at") else ""
 
     _ACTIVE_BOT_IDS_CACHE.add(body.bot_id)
-    logging.info("[Deploy Bot] Admin '%s' deployed bot '%s' (%s)", admin["username"], body.bot_id, body.business_name)
+    invalidate_bot_cache(body.bot_id)
+    logging.info("[Deploy Bot] Admin '%s' deployed bot '%s' (%s) with 90-day retention", admin["username"], body.bot_id, body.business_name)
     return {
         "success": True,
         "bot_id": body.bot_id,
         "share_url": f"/bot/{body.bot_id}",
+        "expires_at": expires_at_iso,
+        "retention_days": 90,
     }
 
 
@@ -851,6 +910,7 @@ async def api_update_bot(bot_id: str, body: UpdateBotRequest, admin: dict = Depe
             _ACTIVE_BOT_IDS_CACHE.add(bot_id)
         elif body.status.lower() == "draft":
             _ACTIVE_BOT_IDS_CACHE.discard(bot_id)
+    invalidate_bot_cache(bot_id)
 
     logging.info("[Bot Update] Admin '%s' updated bot '%s' (status: %s)", admin["username"], bot_id, body.status)
     return {"success": True, "message": "Bot updated successfully.", "status": body.status}
@@ -872,6 +932,7 @@ async def api_publish_bot(bot_id: str, admin: dict = Depends(get_current_admin))
             (bot_id, admin_id),
         )
     _ACTIVE_BOT_IDS_CACHE.add(bot_id)
+    invalidate_bot_cache(bot_id)
     logging.info("[Bot Publish] Admin '%s' published bot '%s' live to directory", admin["username"], bot_id)
     return {
         "success": True,
@@ -879,6 +940,56 @@ async def api_publish_bot(bot_id: str, admin: dict = Depends(get_current_admin))
         "status": "active",
         "bot_id": bot_id,
     }
+
+
+async def _async_qdrant_cleanup(col_name: str):
+    """Safely and asynchronously deletes a Qdrant collection to free vector storage."""
+    try:
+        from qdrant_client import AsyncQdrantClient
+        from src.constants import QDRANT_URL, QDRANT_API_KEY
+        if QDRANT_URL:
+            client = AsyncQdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY, timeout=10)
+            await client.delete_collection(collection_name=col_name)
+            await client.close()
+            logging.info("[Qdrant Cleanup] Collection '%s' deleted successfully", col_name)
+    except Exception as qdrant_err:
+        logging.warning("[Qdrant Cleanup] Cleanup notice for '%s': %s", col_name, qdrant_err)
+
+
+async def purge_expired_bots():
+    """
+    Automated Vector Store Maintenance:
+    Finds deployed business assistants whose 90-day retention period has expired (beyond 7-day grace window),
+    purges their brochure embeddings collection 'biz_{bot_id}' from Qdrant to conserve vector storage,
+    and removes their database records.
+    """
+    try:
+        expired = []
+        with get_db_cursor(commit=False) as cur:
+            cur.execute(
+                """
+                SELECT bot_id, business_name, expires_at
+                FROM deployed_bots
+                WHERE expires_at IS NOT NULL AND expires_at < (now() - INTERVAL '7 days')
+                LIMIT 25;
+                """
+            )
+            expired = cur.fetchall() or []
+
+        for b in expired:
+            bid = b["bot_id"]
+            bname = b.get("business_name") or "Unknown"
+            col_name = f"biz_{bid}"
+            # 1. Purge Qdrant vector collection
+            await _async_qdrant_cleanup(col_name)
+            # 2. Cascade delete from DB
+            with get_db_cursor(commit=True) as cur:
+                cur.execute("DELETE FROM deployed_bots WHERE bot_id = %s;", (bid,))
+            _ACTIVE_BOT_IDS_CACHE.discard(bid)
+            invalidate_bot_cache(bid)
+            logging.info("[Bot Purge] Automatically purged expired bot '%s' (%s) and cleaned Qdrant vector storage.", bid, bname)
+    except Exception as e:
+        logging.debug("[Bot Purge] Maintenance check note: %s", e)
 
 
 @router.delete("/api/business-bot/admin/bots/{bot_id}")
@@ -916,21 +1027,10 @@ async def api_delete_bot(bot_id: str, admin: dict = Depends(get_current_admin)):
 
     # Evict from in-memory active bot cache
     _ACTIVE_BOT_IDS_CACHE.discard(bot_id)
+    invalidate_bot_cache(bot_id)
 
     # Step 2: Non-blocking background cleanup for Qdrant collection
     collection_name = f"biz_{bot_id}"
-    async def _async_qdrant_cleanup(col_name: str):
-        try:
-            from qdrant_client import AsyncQdrantClient
-            from src.constants import QDRANT_URL, QDRANT_API_KEY
-            if QDRANT_URL:
-                client = AsyncQdrantClient(url=QDRANT_URL, api_key=QDRANT_API_KEY, timeout=10)
-                await client.delete_collection(collection_name=col_name)
-                await client.close()
-                logging.info("[Bot Delete] Background Qdrant collection '%s' deleted successfully", col_name)
-        except Exception as qdrant_err:
-            logging.warning("[Bot Delete] Background Qdrant cleanup notice for '%s': %s", col_name, qdrant_err)
-
     asyncio.create_task(_async_qdrant_cleanup(collection_name))
 
     logging.info("[Bot Delete] Admin '%s' successfully deleted bot '%s' (%s - %s)", admin["username"], bot_id, persona_name, business_name)
@@ -941,15 +1041,70 @@ async def api_delete_bot(bot_id: str, admin: dict = Depends(get_current_admin)):
     }
 
 
+@router.post("/api/business-bot/admin/bots/{bot_id}/renew")
+async def api_renew_bot(bot_id: str, admin: dict = Depends(get_current_admin)):
+    """STRICT OWNERSHIP GUARD: Extends assistant retention by 90 days (3 months) to keep vector embeddings active."""
+    admin_id = admin["id"]
+    with get_db_cursor(commit=True) as cur:
+        cur.execute(
+            """
+            SELECT bot_id, admin_id, persona_name, business_name, expires_at,
+                   (expires_at IS NOT NULL AND expires_at <= now() + INTERVAL '10 days') AS can_renew
+            FROM deployed_bots
+            WHERE bot_id = %s
+            LIMIT 1
+            """,
+            (bot_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Assistant not found.")
+        if str(row["admin_id"]) != str(admin_id):
+            raise HTTPException(status_code=403, detail="Forbidden: You can only renew assistants created by your own account.")
+        if row.get("expires_at") is not None and not row.get("can_renew"):
+            raise HTTPException(
+                status_code=400,
+                detail="Assistant can only be renewed when 10 or fewer days remain before expiration.",
+            )
+
+        cur.execute(
+            """
+            UPDATE deployed_bots
+            SET expires_at = GREATEST(COALESCE(expires_at, now()), now()) + INTERVAL '90 days',
+                last_renewed_at = now(),
+                status = 'active',
+                updated_at = now()
+            WHERE bot_id = %s AND admin_id = %s
+            RETURNING expires_at;
+            """,
+            (bot_id, admin_id),
+        )
+        updated = cur.fetchone()
+
+    expires_at_iso = updated["expires_at"].isoformat() if updated and updated.get("expires_at") else ""
+    _ACTIVE_BOT_IDS_CACHE.add(bot_id)
+    invalidate_bot_cache(bot_id)
+    logging.info("[Bot Renew] Admin '%s' renewed bot '%s' for 90 days (expires: %s)", admin["username"], bot_id, expires_at_iso)
+    return {
+        "success": True,
+        "message": "Assistant retention renewed successfully for 3 months (90 days).",
+        "bot_id": bot_id,
+        "expires_at": expires_at_iso,
+    }
+
+
 @router.get("/api/business-bot/admin/bots")
 async def api_get_admin_bots(admin: dict = Depends(get_current_admin)):
     """Lists ONLY the bots created by the authenticated admin."""
     admin_id = admin["id"]
+    # Trigger background retention maintenance asynchronously
+    asyncio.create_task(purge_expired_bots())
+
     with get_db_cursor(commit=False) as cur:
         cur.execute(
             """
             SELECT bot_id, business_name, persona_name, business_summary, dynamic_prompt,
-                   website_url, booking_contact, status, created_at, updated_at
+                   website_url, booking_contact, status, expires_at, last_renewed_at, created_at, updated_at
             FROM deployed_bots
             WHERE admin_id = %s
             ORDER BY updated_at DESC;
@@ -969,6 +1124,8 @@ async def api_get_admin_bots(admin: dict = Depends(get_current_admin)):
                     "website_url": r.get("website_url") or "",
                     "booking_contact": r.get("booking_contact") or "",
                     "status": r.get("status") or "active",
+                    "expires_at": r["expires_at"].isoformat() if r.get("expires_at") else "",
+                    "last_renewed_at": r["last_renewed_at"].isoformat() if r.get("last_renewed_at") else "",
                     "created_at": r["created_at"].isoformat() if r.get("created_at") else "",
                     "updated_at": r["updated_at"].isoformat() if r.get("updated_at") else "",
                 }
@@ -1037,12 +1194,43 @@ async def ws_interview_endpoint(websocket: WebSocket, interview_id: str):
     Live WebSocket connection for the Master Architect Onboarding Interview.
     Streams 8-10 turn probing sequence in raw structured JSON.
     """
-    await websocket.accept()
-    logging.info("[WS Interview] Accepted connection for session %s", interview_id)
+    # ── Security Handshake: Authenticate admin BEFORE accept() ──
+    cookie_header = websocket.headers.get("cookie", "")
+    token = None
+    for item in cookie_header.split(";"):
+        item = item.strip()
+        if item.startswith("access_token="):
+            token = item.split("=", 1)[1]
+            break
 
+    if not token:
+        token = websocket.query_params.get("token") or websocket.query_params.get("api_key")
+
+    admin_user = None
+    if token:
+        payload = decode_access_token(token)
+        if payload and payload.get("role") == "admin":
+            admin_user = payload
+
+    if not admin_user:
+        logging.warning("[WS Interview] Rejecting unauthenticated WebSocket connection for %s", interview_id)
+        await websocket.close(code=4401, reason="Unauthorized: Valid Admin session required")
+        return
+
+    if not await register_ws_connection(websocket):
+        return
+
+    ping_task: Optional[asyncio.Task] = None
     try:
+        await websocket.accept()
+        logging.info("[WS Interview] Accepted authenticated admin connection for session %s (admin: %s)", interview_id, admin_user.get("username"))
+        ping_task = spawn_ws_ping_task(websocket)
+
         # Await initialization frame from client
-        init_frame = await websocket.receive_json()
+        init_frame = await asyncio.wait_for(
+            websocket.receive_json(),
+            timeout=WS_IDLE_TIMEOUT_SECONDS,
+        )
         business_name = init_frame.get("business_name", "My Business")
         persona_name = init_frame.get("persona_name", "Business Assistant")
         extracted_context = init_frame.get("extracted_context", "")
@@ -1064,7 +1252,10 @@ async def ws_interview_endpoint(websocket: WebSocket, interview_id: str):
 
         # Process turns sequentially
         while not interview.is_complete:
-            data = await websocket.receive_json()
+            data = await asyncio.wait_for(
+                websocket.receive_json(),
+                timeout=WS_IDLE_TIMEOUT_SECONDS,
+            )
             msg_type = data.get("type", "answer")
             if msg_type == "ping":
                 await websocket.send_json({"type": "pong"})
@@ -1099,6 +1290,12 @@ async def ws_interview_endpoint(websocket: WebSocket, interview_id: str):
 
     except WebSocketDisconnect:
         logging.info("[WS Interview] Client disconnected: %s", interview_id)
+    except asyncio.TimeoutError:
+        logging.info("[WS Interview] Idle timeout (600s) reached for %s; closing connection", interview_id)
+        try:
+            await websocket.close(code=1000, reason="Idle session timeout")
+        except Exception:
+            pass
     except Exception as e:
         logging.exception("[WS Interview] Unhandled error in interview %s", interview_id)
         try:
@@ -1106,7 +1303,52 @@ async def ws_interview_endpoint(websocket: WebSocket, interview_id: str):
         except Exception:
             pass
     finally:
+        if ping_task:
+            ping_task.cancel()
+        await unregister_ws_connection(websocket)
         _active_interviews.pop(interview_id, None)
+
+
+_WARMING_BOTS: set[str] = set()
+_WARMUP_SEMAPHORE = asyncio.Semaphore(2)
+
+
+def _load_active_bot_cached_sync(bot_id: str) -> Optional[dict]:
+    cached = get_cached_bot(bot_id)
+    if cached is not None:
+        return cached
+    with get_db_cursor(commit=False) as cur:
+        cur.execute(
+            """
+            SELECT bot_id, business_name, business_summary, persona_name, dynamic_prompt,
+                   initial_greeting, booking_contact, status
+            FROM deployed_bots
+            WHERE bot_id = %s
+            LIMIT 1;
+            """,
+            (bot_id,),
+        )
+        row = cur.fetchone()
+        if not row:
+            return None
+        data = dict(row)
+        set_cached_bot(bot_id, data)
+        return data
+
+
+async def _safe_background_warmup(chat_session: BusinessBotChatSession) -> None:
+    """Safely warms bot RAG & LLM singletons in a bounded background task without blocking chat."""
+    bid = chat_session.bot_id
+    if bid in _WARMING_BOTS:
+        return
+    _WARMING_BOTS.add(bid)
+    try:
+        async with _WARMUP_SEMAPHORE:
+            await chat_session.warm_up()
+    except Exception as e:
+        logging.debug("[WS Customer Chat] Non-fatal warmup note for '%s': %s", bid, e)
+    finally:
+        _WARMING_BOTS.discard(bid)
 
 
 @router.websocket("/ws/business-bot/chat/{bot_id}")
@@ -1115,11 +1357,32 @@ async def ws_customer_chat_endpoint(websocket: WebSocket, bot_id: str):
     Customer WebSocket Chat with deployed bot:
     Low-latency token-by-token streaming, tool status, and lead capture.
     """
-    await websocket.accept()
-    logging.info("[WS Customer Chat] Accepted connection for bot '%s'", bot_id)
-
+    t_ws0 = time.perf_counter()
+    # ── Security Handshake: Validate bot existence & active status BEFORE accept() ──
+    t_status0 = time.perf_counter()
     try:
+        bot_row = await asyncio.to_thread(_load_active_bot_cached_sync, bot_id)
+    except Exception as e:
+        logging.error("[WS Customer Chat] DB check failed for bot '%s': %s", bot_id, e)
+        bot_row = None
+    ws_status_ms = (time.perf_counter() - t_status0) * 1000.0
+
+    if not bot_row or (bot_row.get("status") or "").lower() != "active":
+        logging.warning("[WS Customer Chat] Rejecting connection: Bot '%s' is not active or does not exist", bot_id)
+        await websocket.close(code=4404, reason="Assistant is not active or does not exist")
+        return
+
+    if not await register_ws_connection(websocket):
+        return
+
+    ping_task: Optional[asyncio.Task] = None
+    warmup_task: Optional[asyncio.Task] = None
+    try:
+        await websocket.accept()
+        logging.info("[WS Customer Chat] Accepted connection for active bot '%s'", bot_id)
+        ping_task = spawn_ws_ping_task(websocket)
         # Resolve user info from cookie if present
+        t_auth0 = time.perf_counter()
         cookie_header = websocket.headers.get("cookie", "")
         token = None
         for item in cookie_header.split(";"):
@@ -1140,12 +1403,14 @@ async def ws_customer_chat_endpoint(websocket: WebSocket, bot_id: str):
                         customer_id = uuid.UUID(str(payload["sub"]))
                     except Exception:
                         customer_id = None
+        ws_auth_ms = (time.perf_counter() - t_auth0) * 1000.0
 
         # Check for existing session within 72 hours (3-day inactivity window)
+        t_sess0 = time.perf_counter()
         active_session = None
         session_expired = False
         if customer_id or (customer_username and customer_username != "Customer"):
-            try:
+            def _sync_lookup_session():
                 with get_db_cursor(commit=False) as cur:
                     if customer_id:
                         cur.execute(
@@ -1171,20 +1436,25 @@ async def ws_customer_chat_endpoint(websocket: WebSocket, bot_id: str):
                             """,
                             (bot_id, customer_username),
                         )
-                    latest_session = cur.fetchone()
-                    if latest_session:
-                        if latest_session.get("is_active"):
-                            active_session = latest_session
-                        else:
-                            session_expired = True
-                            logging.info(
-                                "[WS Customer Chat] Session %s for user '%s' expired (>72h inactivity)",
-                                latest_session.get("session_id"),
-                                customer_username,
-                            )
+                    return cur.fetchone()
+
+            try:
+                latest_session = await asyncio.to_thread(_sync_lookup_session)
+                if latest_session:
+                    if latest_session.get("is_active"):
+                        active_session = latest_session
+                    else:
+                        session_expired = True
+                        logging.info(
+                            "[WS Customer Chat] Session %s for user '%s' expired (>72h inactivity)",
+                            latest_session.get("session_id"),
+                            customer_username,
+                        )
             except Exception as e:
                 logging.warning("[WS Customer Chat] Session lookup error: %s", e)
+        ws_sess_ms = (time.perf_counter() - t_sess0) * 1000.0
 
+        ws_hist_ms = 0.0
         if active_session:
             session_id = active_session["session_id"]
             chat_session = BusinessBotChatSession(
@@ -1192,9 +1462,11 @@ async def ws_customer_chat_endpoint(websocket: WebSocket, bot_id: str):
                 session_id=session_id,
                 customer_username=customer_username,
                 customer_id=str(customer_id) if customer_id else None,
+                bot_data=bot_row,
             )
+            t_whist0 = time.perf_counter()
             raw_history = []
-            try:
+            def _sync_fetch_messages():
                 with get_db_cursor(commit=False) as cur:
                     cur.execute(
                         """
@@ -1205,9 +1477,13 @@ async def ws_customer_chat_endpoint(websocket: WebSocket, bot_id: str):
                         """,
                         (session_id,),
                     )
-                    raw_history = cur.fetchall() or []
+                    return cur.fetchall() or []
+
+            try:
+                raw_history = await asyncio.to_thread(_sync_fetch_messages)
             except Exception as e:
                 logging.warning("[WS Customer Chat] Could not fetch previous messages: %s", e)
+            ws_hist_ms = (time.perf_counter() - t_whist0) * 1000.0
 
             logging.info(
                 "[WS Customer Chat] Resumed session %s with %d messages for user '%s'",
@@ -1233,6 +1509,7 @@ async def ws_customer_chat_endpoint(websocket: WebSocket, bot_id: str):
                 session_id=session_id,
                 customer_username=customer_username,
                 customer_id=str(customer_id) if customer_id else None,
+                bot_data=bot_row,
             )
             greeting = await chat_session.get_greeting()
             logging.info(
@@ -1250,8 +1527,27 @@ async def ws_customer_chat_endpoint(websocket: WebSocket, bot_id: str):
                 "business_name": chat_session.bot_data.get("business_name"),
             })
 
+        # Safe non-blocking background warmup while user reads greeting/types Turn 1
+        warmup_task = asyncio.create_task(_safe_background_warmup(chat_session))
+
+        log_perf_kv(
+            "ws_connect",
+            bot_id=bot_id,
+            session_id=session_id,
+            resumed=1 if active_session else 0,
+            status_ms=round(ws_status_ms, 1),
+            auth_ms=round(ws_auth_ms, 1),
+            sess_ms=round(ws_sess_ms, 1),
+            bot_load_ms=round(getattr(chat_session, "_bot_load_ms", 0.0), 1),
+            hist_ms=round(ws_hist_ms, 1),
+            total_ws_setup_ms=round((time.perf_counter() - t_ws0) * 1000.0, 1),
+        )
+
         while True:
-            frame = await websocket.receive_json()
+            frame = await asyncio.wait_for(
+                websocket.receive_json(),
+                timeout=WS_IDLE_TIMEOUT_SECONDS,
+            )
             frame_type = frame.get("type", "user_message")
 
             if frame_type == "ping":
@@ -1268,9 +1564,19 @@ async def ws_customer_chat_endpoint(websocket: WebSocket, bot_id: str):
 
     except WebSocketDisconnect:
         logging.info("[WS Customer Chat] Client disconnected from bot %s", bot_id)
+    except asyncio.TimeoutError:
+        logging.info("[WS Customer Chat] Idle timeout (600s) reached for bot %s; closing connection", bot_id)
+        try:
+            await websocket.close(code=1000, reason="Idle session timeout")
+        except Exception:
+            pass
     except Exception as e:
         logging.exception("[WS Customer Chat] Error in bot %s", bot_id)
         try:
             await websocket.send_json({"type": "error", "message": "An error occurred during chat session."})
         except Exception:
             pass
+    finally:
+        if ping_task:
+            ping_task.cancel()
+        await unregister_ws_connection(websocket)

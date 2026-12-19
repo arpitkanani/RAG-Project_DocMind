@@ -16,6 +16,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let chatWs = null;
   let currentBotRow = null;
+  let _pendingQuery = null;
+  let _isUnloading = false;
+  let _hasSentUserMessage = false;
+  let _wsReconnectTimer = null;
 
   const isPerfActive = window.location.search.includes("perf=1") || window.location.search.includes("debug=1");
   let perfClickTime = 0;
@@ -59,8 +63,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // Connect WebSocket immediately in parallel with metadata fetching
-    connectWebSocket();
+    // WebSocket connects lazily when the user begins interacting or sends a message.
+    // Dismiss loader once bot metadata arrives below.
 
     // Safety fallback: if WebSocket response takes over 2.5s, dismiss loader and show greeting
     setTimeout(() => {
@@ -104,10 +108,20 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
 
-      if (botGreetingBubble && !botGreetingBubble.textContent.trim()) {
-        botGreetingBubble.textContent = `Hello! I am ${bot.persona_name || "your assistant"} from ${bot.business_name || "our company"}. How can I assist you today? Feel free to ask about our offerings, pricing, or appointment booking.`;
+      dismissLoader();
+      const initialGreetingRow = document.getElementById("initialGreetingRow");
+      if (initialGreetingRow && !chatMessages.querySelector(".chat-row.user")) {
+        initialGreetingRow.style.display = "flex";
+      }
+      if (botGreetingBubble) {
+        if (bot.initial_greeting) {
+          botGreetingBubble.innerHTML = formatMarkdown(bot.initial_greeting);
+        } else if (!botGreetingBubble.textContent.trim()) {
+          botGreetingBubble.textContent = `Hello! I am ${bot.persona_name || "your assistant"} from ${bot.business_name || "our company"}. How can I assist you today? Feel free to ask about our offerings, pricing, or appointment booking.`;
+        }
       }
     } catch (e) {
+      dismissLoader();
       console.warn("Could not load bot metadata:", e);
       if (botGreetingBubble && !botGreetingBubble.textContent.trim()) {
         botGreetingBubble.textContent = "Hello! Welcome to our customer support. How can I help you today?";
@@ -141,6 +155,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function connectWebSocket() {
+    if (chatWs && (chatWs.readyState === WebSocket.OPEN || chatWs.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${protocol}//${window.location.host}/ws/business-bot/chat/${botId}`;
 
@@ -148,14 +165,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
     chatWs.onopen = () => {
       console.log("Chat WS connected.");
+      if (_pendingQuery) {
+        const queued = _pendingQuery;
+        _pendingQuery = null;
+        chatWs.send(JSON.stringify({ query: queued }));
+      }
     };
 
     chatWs.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
 
+        if (data.type === "ping" || data.type === "pong") {
+          return;
+        }
+
         if (data.type === "resumed_history") {
           dismissLoader();
+          if (_hasSentUserMessage) {
+            return;
+          }
           // Remove initial greeting row from DOM permanently on resumed session
           const initialRow = document.getElementById("initialGreetingRow");
           if (initialRow) initialRow.remove();
@@ -187,6 +216,9 @@ document.addEventListener("DOMContentLoaded", () => {
           }
         } else if (data.type === "greeting") {
           dismissLoader();
+          if (_hasSentUserMessage) {
+            return;
+          }
           const initialGreetingRow = document.getElementById("initialGreetingRow");
           if (initialGreetingRow) {
             initialGreetingRow.style.display = "flex";
@@ -250,7 +282,12 @@ document.addEventListener("DOMContentLoaded", () => {
             currentBotRow.remove();
           }
           finalizeCurrentBotMessage();
-          showToast(data.message || "An issue occurred during chat session.", "error", 4000);
+          const isRateLimit = data.error_code === "llm_rate_limit" || (data.message && data.message.toLowerCase().includes("demand"));
+          showToast(
+            data.message || (isRateLimit ? "We're experiencing high inquiry demand right now. Please wait a moment and try asking again." : "An issue occurred during chat session."),
+            "error",
+            isRateLimit ? 6500 : 4000
+          );
         }
       } catch (err) {
         console.error("WS parse error:", err);
@@ -264,12 +301,36 @@ document.addEventListener("DOMContentLoaded", () => {
       showToast("WebSocket communication error. Please try again.", "error", 3500);
     };
 
-    chatWs.onclose = () => {
-      console.debug("Chat WS closed. Reconnecting in 3s...");
+    chatWs.onclose = (event) => {
+      chatWs = null;
       removeThinkingIndicator();
       finalizeCurrentBotMessage();
+      if (_isUnloading || (event && event.code === 1000)) {
+        return;
+      }
+      if (event && (event.code === 1013 || event.code === 4404)) {
+        _pendingQuery = null;
+        if (event.code === 1013) {
+          showToast("High traffic: Active assistant limit reached (5/5). Reconnecting in 30 seconds...", "warn", 6000);
+          if (!_wsReconnectTimer) {
+            _wsReconnectTimer = setTimeout(() => {
+              _wsReconnectTimer = null;
+              connectWebSocket();
+            }, 30000);
+          }
+        } else {
+          showToast(event.reason || "Assistant is not active or does not exist.", "error", 5000);
+        }
+        return;
+      }
+      console.debug("Chat WS closed. Reconnecting in 3s...");
       showToast("Connection lost. Reconnecting to assistant...", "warn", 3500);
-      setTimeout(connectWebSocket, 3000);
+      if (!_wsReconnectTimer) {
+        _wsReconnectTimer = setTimeout(() => {
+          _wsReconnectTimer = null;
+          connectWebSocket();
+        }, 3000);
+      }
     };
   }
 
@@ -378,7 +439,17 @@ document.addEventListener("DOMContentLoaded", () => {
     scrollToBottom(true);
   }
 
+  let _botSafetyTimer = null;
+
+  function clearBotSafetyTimer() {
+    if (_botSafetyTimer) {
+      clearTimeout(_botSafetyTimer);
+      _botSafetyTimer = null;
+    }
+  }
+
   function finalizeCurrentBotMessage() {
+    clearBotSafetyTimer();
     currentBotRow = null;
     currentBotRawText = "";
     if (btnSendCustomerQuery) btnSendCustomerQuery.disabled = false;
@@ -386,12 +457,14 @@ document.addEventListener("DOMContentLoaded", () => {
       customerQueryInput.disabled = false;
       customerQueryInput.focus();
     }
+    removeThinkingIndicator();
     scrollToBottom(true, true);
   }
 
   function sendQuery(queryText) {
     const text = (queryText || customerQueryInput.value).trim();
-    if (!text || !chatWs || chatWs.readyState !== WebSocket.OPEN) return;
+    if (!text) return;
+    _hasSentUserMessage = true;
 
     perfClickTime = performance.now();
     perfFirstStatusTime = 0;
@@ -425,7 +498,22 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isPerfActive) {
       console.log(`[PERF_FRONTEND] click_to_request_sent_ms=${(perfSentTime - perfClickTime).toFixed(1)}`);
     }
-    chatWs.send(JSON.stringify({ query: text }));
+    clearBotSafetyTimer();
+    _botSafetyTimer = setTimeout(() => {
+      clearBotSafetyTimer();
+      removeThinkingIndicator();
+      if (currentBotRow && (!currentBotRawText || !currentBotRawText.trim())) {
+        currentBotRow.remove();
+      }
+      finalizeCurrentBotMessage();
+      showToast("Generation timed out. Please try asking again.", "warn", 4500);
+    }, 45000);
+    if (chatWs && chatWs.readyState === WebSocket.OPEN) {
+      chatWs.send(JSON.stringify({ query: text }));
+    } else {
+      _pendingQuery = text;
+      connectWebSocket();
+    }
   }
 
   if (btnSendCustomerQuery) {
@@ -433,6 +521,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (customerQueryInput) {
+    customerQueryInput.addEventListener("focus", () => {
+      connectWebSocket();
+    }, { once: true });
     customerQueryInput.addEventListener("input", () => {
       customerQueryInput.style.height = "auto";
       const newHeight = Math.min(customerQueryInput.scrollHeight, 120);
@@ -467,4 +558,19 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   initChat();
+
+  function _closeChatWsOnLeave() {
+    _isUnloading = true;
+    if (_wsReconnectTimer) {
+      clearTimeout(_wsReconnectTimer);
+      _wsReconnectTimer = null;
+    }
+    if (chatWs) {
+      try {
+        chatWs.close(1000, "User left page");
+      } catch (_) {}
+    }
+  }
+  window.addEventListener("beforeunload", _closeChatWsOnLeave);
+  window.addEventListener("pagehide", _closeChatWsOnLeave);
 });

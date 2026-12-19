@@ -1,12 +1,94 @@
 import asyncio
+import ipaddress
 import re
+import socket
 import time
 from typing import Any, Dict, List, Optional
 from bs4 import BeautifulSoup
+import httpcore
 import httpx
 import yaml
 
 from src.logger import logging
+
+
+def is_safe_ip(ip_str: str) -> bool:
+    """
+    Validates that an IP address is a public, routable internet address.
+    Strictly blocks:
+    - Loopback (127.0.0.0/8, ::1)
+    - Private networks RFC 1918 (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
+    - Link-local (169.254.0.0/16, fe80::/10)
+    - Cloud metadata IPs (169.254.169.254, 100.100.100.200, fd00:ec2::254)
+    - Multicast, reserved, unspecified, and IPv4-mapped IPv6
+    """
+    try:
+        ip = ipaddress.ip_address(ip_str)
+        if (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_multicast
+            or ip.is_reserved
+            or ip.is_unspecified
+        ):
+            return False
+        # Block cloud metadata addresses
+        if str(ip) in ("169.254.169.254", "100.100.100.200", "fd00:ec2::254"):
+            return False
+        # Check IPv4-mapped IPv6
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+            return is_safe_ip(str(ip.ipv4_mapped))
+        return True
+    except ValueError:
+        return False
+
+
+class SSRFSafeNetworkBackend(httpcore.AsyncNetworkBackend):
+    """
+    Custom httpcore network backend that intercepts socket connections at the OS level:
+    1. Resolves DNS immediately before connection.
+    2. Enforces that all resolved IP addresses are public and safe.
+    3. Pins the TCP socket connection directly to the validated IP to prevent DNS rebinding and TOCTOU.
+    """
+    def __init__(self, default_backend: Optional[httpcore.AsyncNetworkBackend] = None):
+        self._default = default_backend or httpcore.AnyIOBackend()
+
+    async def connect_tcp(self, host: str, port: int, timeout=None, local_address=None, socket_options=None):
+        loop = asyncio.get_running_loop()
+        try:
+            addrinfo = await loop.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+        except Exception as e:
+            raise PermissionError(f"SSRF blocked: DNS resolution failed for '{host}': {e}")
+
+        valid_ip = None
+        for family, type_, proto, canonname, sockaddr in addrinfo:
+            ip = sockaddr[0]
+            if not is_safe_ip(ip):
+                raise PermissionError(f"SSRF blocked: Destination '{host}' resolved to non-public/restricted IP '{ip}'")
+            valid_ip = ip
+
+        if not valid_ip:
+            raise PermissionError(f"SSRF blocked: No valid public IP resolved for '{host}'")
+
+        # Connect directly to the pre-validated IP to eliminate DNS rebinding / TOCTOU
+        return await self._default.connect_tcp(
+            host=valid_ip,
+            port=port,
+            timeout=timeout,
+            local_address=local_address,
+            socket_options=socket_options
+        )
+
+
+class SSRFSafeTransport(httpx.AsyncHTTPTransport):
+    """
+    Hardened httpx transport using SSRFSafeNetworkBackend with SSL certificate validation.
+    Intercepts every HTTP request and redirect hop before dialing sockets.
+    """
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._pool._network_backend = SSRFSafeNetworkBackend(getattr(self._pool, "_network_backend", None))
 
 
 def get_scraper_config() -> Dict[str, Any]:
@@ -22,6 +104,7 @@ async def scrape_single_url(url: str, timeout: float = 15.0) -> Dict[str, Any]:
     """
     Scrapes ONLY the single webpage at the provided URL.
     STRICT NON-CRAWLING: Does not follow any links or request child paths.
+    Enforces socket-level SSRF defense, DNS rebinding protection, and TLS verification.
     Strips scripts, styles, nav, footer, headers, and ads.
     Extracts text, product information, pricing hints, and contact info.
     Returns rich diagnostic metrics (char_count, word_count, status, diagnostic_message).
@@ -31,7 +114,7 @@ async def scrape_single_url(url: str, timeout: float = 15.0) -> Dict[str, Any]:
     if not clean_url.startswith(("http://", "https://")):
         clean_url = "https://" + clean_url
 
-    logging.info("[Single-Page Scraper] Initiating fetch for URL: %s", clean_url)
+    logging.info("[Single-Page Scraper] Initiating SSRF-safe fetch for URL: %s", clean_url)
 
     headers = {
         "User-Agent": (
@@ -44,11 +127,28 @@ async def scrape_single_url(url: str, timeout: float = 15.0) -> Dict[str, Any]:
     }
 
     try:
-        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=False) as client:
+        transport = SSRFSafeTransport(verify=True)
+        async with httpx.AsyncClient(transport=transport, timeout=timeout, follow_redirects=True) as client:
             resp = await client.get(clean_url, headers=headers)
             status_code = resp.status_code
             resp.raise_for_status()
             html = resp.text
+    except PermissionError as ssrf_err:
+        logging.warning("[Single-Page Scraper] SSRF guard blocked URL %s: %s", clean_url, ssrf_err)
+        return {
+            "success": False,
+            "url": clean_url,
+            "title": "",
+            "text": "",
+            "char_count": 0,
+            "word_count": 0,
+            "pricing_hints": [],
+            "contact_hints": [],
+            "bestsellers": [],
+            "status": "blocked",
+            "status_code": 403,
+            "diagnostic_message": f"Security restriction: Forbidden target address or internal network destination ({ssrf_err}).",
+        }
     except Exception as exc:
         logging.error("[Single-Page Scraper] Failed to fetch %s: %s", clean_url, exc)
         status_code = None

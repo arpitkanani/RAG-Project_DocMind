@@ -1,0 +1,392 @@
+{
+  "timestamp": "2026-11-02 23:14:59",
+  "status": "complete",
+  "collection_name": "eval_corpus",
+  "judge_model": "Azure OpenAI (gpt-5.4-nano)",
+  "total_queries_target": 26,
+  "queries_evaluated": 26,
+  "total": 26,
+  "passed": 14,
+  "failed": 12,
+  "pass_rate": 0.5385,
+  "rag_triad_averages": {
+    "contextual_relevancy": 0.624,
+    "faithfulness": 0.814,
+    "answer_relevancy": 0.9842
+  },
+  "factual_correctness_average": 0.8158,
+  "results": [
+    {
+      "query_id": "q001",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 3,
+      "contextual_relevancy": 0.7059,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.4,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.71 because the retrieval context directly lists several key suitability characteristics (e.g., \u201cDecision tree learning is generally best suited to problems with the following characteristics,\u201d \u201ceach attribute takes on a small number of disjoint possible values,\u201d and \u201cThe target function has discrete output values\u201d), but it also includes some less directly relevant material like algorithm extensions and chapter/section framing (e.g., \u201cextending the algorithm to accommodate real-valued attributes\u2026\u201d and \u201cThe remainder of this chapter is organized as follows\u201d).",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because the output is fully relevant to the question about characteristics that make a problem well-suited to decision tree learning, and there are no irrelevant statements listed.",
+        "correctness": "The expected output includes four primary claims: fixed attribute-value descriptions, discrete target output, need for disjunctive descriptions, and robustness to noisy data including errors or missing attribute values. The actual output accurately covers the first two claims (fixed attribute-value representation and discrete categorical class like yes/no) and also mentions limited discrete attribute values. However, it omits the disjunctive description requirement and does not mention robustness to noisy data, errors, or missing attribute values. These omissions correspond to key factual elements from the expected output, so alignment is partial rather than strong."
+      },
+      "actual_output": "- **Attribute\u2011value representation**: instances are described by a fixed set of attributes (e.g., Temperature) and their values.\n\n- **Limited discrete attribute values**: each attribute preferably has a small number of distinct, disjoint values (e.g., Hot, Mild, Cold); extensions can handle real\u2011valued attributes.\n\n- **Discrete target output**: the learning goal is to assign a categorical class (e.g., yes/no) to each instance."
+    },
+    {
+      "query_id": "q002",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.5556,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.9,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.56 because the retrieval context largely explains ID3\u2019s attribute-selection criterion\u2014e.g., it says the algorithm \u201cselect[s] the attribute that is most useful for classifying examples,\u201d uses \u201cinformation gain\u201d to \u201cselect among the candidate attributes at each step,\u201d and \u201crepeated\u201d selection is done \u201cusing the training examples associated with each descendant node.\u201d However, some parts are less directly tied or incomplete, such as the truncated line \u201cGiven a collection S, containing positive\u201d and other irrelevant sections about pruning and rule conversion (e.g., \u201cremove the decision node completely\u201d / \u201cConverting to rules removes the distinction\u2026\u201d), which weakens overall alignment.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output, so everything presented stayed focused on how ID3 selects the splitting attribute at each node (i.e., using information gain).",
+        "correctness": "The expected output\u2019s key claims are that ID3 builds the tree top-down greedily, evaluates every remaining attribute at each node using a statistical test, selects the attribute with the highest information gain as the decision attribute, creates branches for each possible value, and recurses on the corresponding subset. The actual output matches these core points: it states that for each candidate attribute ID3 computes information gain (entropy reduction), selects the attribute with the highest information gain, and expands recursively for each possible value. It does not explicitly mention \u201ctop-down\u201d or \u201cgreedy\u201d or \u201cstatistical test,\u201d but these are not contradicted and the main factual mechanism (information gain maximization, branching by values, recursion) is accurately reflected. Hence only minor omissions."
+      },
+      "actual_output": "- For each candidate attribute, ID3 computes **information gain** (the reduction in entropy of the training examples caused by splitting on that attribute).\n\n- The attribute with the **highest information gain** is selected as the test at the current node, and the tree is expanded recursively for each of its possible values."
+    },
+    {
+      "query_id": "q003",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 5,
+      "contextual_relevancy": 0.5882,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.8,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.59 because the context includes a clear entropy definition\u2014e.g., \u201cEntropy(S) = - \u03a3_{i=1..c} p_i log_2(p_i)\u201d and \u201cEntropy is measured as the expected encoding length\u2026 in bits\u201d\u2014and explains what it represents (\u201cEntropy is a measure of the impurity in a collection of training examples\u201d / \u201cEntropy measures the uniformity of the target function values\u201d). However, it also heavily emphasizes related quantities like \u201cGain(S, A)\u201d and \u201cexpected reduction in entropy,\u201d and even mentions \u201cSplitlnfomzation\u201d and \u201cWe take the negative of the entropy,\u201d which are not directly the question\u2019s focus on defining entropy of a set of examples.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output (the irrelevant list is empty), so the response fully stays on-topic and directly addresses how entropy is defined and what it represents.",
+        "correctness": "The expected output\u2019s primary claims are: (1) entropy is defined as the negative sum over classes of p_i log2 p_i with p_i as the class proportion and c possible classes; (2) it represents the minimum average number of bits to encode the classification of a randomly drawn member; (3) entropy is zero when all examples are in one class and maximal when classes are evenly distributed. The actual output matches the formula and definitions (uses Entropy(S)= -\u2211 p_i log2 p_i, p_i as class proportions, and mentions c class values). It also correctly states the interpretation as the expected number of bits required to encode the class label of a randomly chosen example and links it to impurity/uncertainty. It does not explicitly mention the boundary cases (zero for single-class and maximal for uniform distribution), but this omission is not a factual contradiction. Overall alignment is strong with minor missing details."
+      },
+      "actual_output": "- **Definition:**  \n\\[\n\\text{Entropy}(S)= -\\sum_{i=1}^{c} p_i \\log_2 p_i\n\\]\nwhere \\(p_i\\) is the proportion of examples in \\(S\\) that belong to class\u202f\\(i\\) (with \\(c\\) possible class values).\n\n- **What it represents:**  \nThe expected number of bits required to encode the class label of a randomly chosen example from \\(S\\); it quantifies the impurity or uncertainty of the class distribution in the set."
+    },
+    {
+      "query_id": "q004",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.4857,
+      "faithfulness": 0.8,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.49 because the context does compare the algorithms, stating that \u201cFIND-S outputs a hypothesis\u2026 but it is just one of many hypotheses\u2026 equally well,\u201d and that \u201cCANDIDATE-ELIMINATION\u2026 output[s] a description of the set of all hypotheses consistent with the training examples.\u201d However, it doesn\u2019t directly answer the question\u2019s phrasing (\u201cwhat problem\u2026 solves\u2026 that FIND-S does not\u201d) beyond this general limitation, so the comparison is only partially explicit.",
+        "faithfulness": "The score is 0.80 because the actual output appears to claim that FIND-S provides no view of uncertainty, but the context only says FIND-S outputs a single hypothesis and that many hypotheses might fit equally well\u2014so it doesn\u2019t explicitly rule out uncertainty views, unlike Candidate-Elimination which uses the version space to represent uncertainty.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output, so everything presented was fully aligned with answering the question about how candidate-elimination differs from FIND-S.",
+        "correctness": "The expected output\u2019s primary claims are that FIND-S outputs only a single consistent hypothesis, while candidate-elimination outputs a compact description of the entire version space (all hypotheses consistent with training examples) without enumerating every hypothesis. The actual output accurately reflects both points: it states FIND-S returns only one most-specific consistent hypothesis and that candidate-elimination maintains S and G sets to represent all consistent hypotheses as a compact version space. No key factual statements are omitted or contradicted, and the added details about S/G sets are consistent with the context."
+      },
+      "actual_output": "- **Provides the full version space**: Candidate\u2011Elimination computes and maintains the sets of maximally specific (S) and maximally general (G) hypotheses, giving a compact description of **all** hypotheses consistent with the training data.\n\n- **Overcomes FIND\u2011S\u2019s limitation**: FIND\u2011S returns only a single most\u2011specific consistent hypothesis, offering no view of the learner\u2019s uncertainty or the other possible consistent concepts. Candidate\u2011Elimination solves this by representing the entire set of consistent hypotheses."
+    },
+    {
+      "query_id": "q005",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 5,
+      "contextual_relevancy": 0.6154,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.62 because the retrieval context does include the needed MAP definition via Bayes\u2019 theorem (e.g., \u201cMAP is a MAP hypothesis provided h~ = argmax P(h|D)\u201d and \u201ch~ = argmax P(D|h) P(h)\u201d), but it also contains some irrelevant cross-references and algorithm mentions (e.g., \u201cMaximum a posteriori (MAP) hypothesis, 157, 197\u201d and \u201cSee also BRUTE-FORCE MAP LEARNING algorithm\u201d) rather than focusing purely on the definition.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output (the irrelevant list is empty), so the response fully stays on-topic for defining a MAP hypothesis via Bayes\u2019 theorem.",
+        "correctness": "The expected output\u2019s primary claims are that MAP selects the hypothesis h in H maximizing P(h|D), that Bayes\u2019 theorem yields P(h|D) proportional to P(D|h)P(h), and that P(D) can be dropped because it is constant across hypotheses. The actual output matches all these points: it defines h_MAP as argmax_{h\u2208H} P(h|D), explicitly substitutes Bayes\u2019 theorem P(h|D)=P(D|h)P(h)/P(D), and concludes that maximizing P(D|h)P(h) is sufficient since P(D) is constant with respect to h. No key factual statements are omitted or contradicted, and the elaboration is consistent with the context."
+      },
+      "actual_output": "- **Definition:** A maximum a posteriori (MAP) hypothesis \\(h_{\\text{MAP}}\\) is the hypothesis in the candidate set \\(H\\) that maximizes the posterior probability given the data \\(D\\):\n\n\\[\nh_{\\text{MAP}} = \\arg\\max_{h \\in H} P(h \\mid D)\n\\]\n\n- **Using Bayes\u2019 theorem:** Since \\(P(h \\mid D) = \\frac{P(D \\mid h) P(h)}{P(D)}\\) and \\(P(D)\\) is constant with respect to \\(h\\), the MAP hypothesis can be found by:\n\n\\[\nh_{\\text{MAP}} = \\arg\\max_{h \\in H} P(D \\mid h) \\, P(h)\n\\]"
+    },
+    {
+      "query_id": "q006",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.4857,
+      "faithfulness": 0.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.6,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.49 because the retrieval context is largely irrelevant, with many snippets only giving the classifier formula or general usefulness without explaining the \u201cnaive\u201d name (e.g., \u201cThe context is truncated\u2026 only states: \u2018The Bayesian approach to classifying the new instance is to assign the most\u2019 without any mention of the \u2018naive\u2019 assumption.\u201d). However, it does include the key relevant statement: \u201cIt is called \u2018naive\u2019 because it incorporates the simplifying assumption that attribute values are conditionally independent, given the classification of the instance,\u201d along with \u201cThe naive Bayes classifier is based on the simplifying assumption that the attribute values are conditionally independent given the target value.\u201d",
+        "faithfulness": "Metric error: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output, so the response fully stayed on-topic for explaining why Naive Bayes is called \u201cnaive.\u201d",
+        "correctness": "The expected output\u2019s primary claims are that Naive Bayes is called \u201cnaive\u201d due to assuming conditional independence of attribute values given the target class, that this assumption rarely holds exactly in practice, and that despite this it can still output the MAP classification when satisfied and often performs well when only approximately true. The actual output correctly states the conditional independence simplifying assumption and explains it is unrealistic in many domains, matching the core rationale. However, it omits the MAP classification detail and the explicit \u201crarely holds exactly\u201d/\u201coften performs well when approximately true\u201d framing, so it is only partially aligned with the full set of expected claims."
+      },
+      "actual_output": "- **Simplifying assumption**: it assumes that all attribute values are **conditionally independent** of each other once the class label is known.\n\n- This strong independence assumption is unrealistic in many domains, so the method is termed **\u201cnaive.\u201d**"
+    },
+    {
+      "query_id": "q007",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.9677,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.7,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.97 because the retrieval context directly explains how instance-based (\"lazy\") learning differs from other approaches by emphasizing delayed, local processing rather than building a global hypothesis\u2014e.g., it says instance-based methods \"delay processing of training examples until they must label a new query instance\" and \"need not form an explicit hypothesis of the entire target function over the entire instance space.\" It also contrasts this with eager/global methods: \"In contrast to learning methods that construct a general, explicit description of the target function when training examples are provided, instance-based learning methods simply store the training examples.\" The only irrelevance noted (\"MAJORITY algorithm for combining multiple learning methods\") is not central to these distinctions.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because the output is fully relevant to distinguishing instance-based learning from other approaches, and there are no irrelevant statements listed.",
+        "correctness": "The expected output\u2019s key claims are that instance-based methods (1) defer processing/training generalization until a new query instance must be classified, (2) build local approximations around each query rather than a single global approximation over the whole instance space, and (3) achieve efficient representation of complex target functions at the cost of higher classification-time computation. The actual output accurately reflects the first two points via \u201cLazy processing\u201d and \u201cLocal approximations,\u201d and it also matches the idea of relying on stored training data through \u201cInstance storage\u201d and neighbor retrieval. However, it does not explicitly mention the tradeoff about efficient representation of complex target functions versus higher classification-time computation, so it omits a major part of the expected output\u2019s final claim."
+      },
+      "actual_output": "- **Lazy processing**: they postpone any generalization until a new query instance must be classified, storing only the raw training examples.\n\n- **Local approximations**: instead of building a single hypothesis for the whole instance space, they construct a separate, often simpler, approximation in the neighborhood of each query instance.\n\n- **Instance storage**: the training data are kept explicitly, so no information is lost, and classification relies on retrieving \u201cneighboring\u201d instances (e.g., nearest\u2011neighbor or case\u2011based reasoning)."
+    },
+    {
+      "query_id": "q008",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.5581,
+      "faithfulness": 0.0,
+      "answer_relevancy": 0.7,
+      "correctness": 0.9,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.56 because the retrieval context does address the core mechanism\u2014e.g., it says GAS \u201csearch[es] a space of candidate hypotheses\u201d and updates a \u201ccurrent population\u201d by replacing part of it with offspring of \u201cthe most fit\u201d hypotheses, describing selection and operators (e.g., \u201cTournament selection\u2026\u201d, \u201cRank selection\u2026\u201d, and \u201ccrossover and mutation operators\u201d). However, some parts are less directly tied to the specific question of how the search proceeds in hypothesis space, using broader framing like \u201cgenerate-and-test beam-search\u201d and \u201cgeneral optimization method,\u201d without fully detailing the step-by-step search dynamics beyond selection/replacement.",
+        "faithfulness": "Metric error: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+        "answer_relevancy": "The score is 0.70 because the output partially addresses genetic-algorithm search (population-based exploration), but it also introduces beam-search concepts and stopping criteria that are not standard for genetic algorithms, making those parts irrelevant and preventing a higher score.",
+        "correctness": "The expected output\u2019s key claims are that a genetic algorithm maintains a population of candidate hypotheses, repeatedly updates it by replacing a fraction with offspring generated from the most-fit hypotheses, and that this yields a generate-and-test style beam search where variations of the best-so-far hypotheses are explored next. The actual output matches the population maintenance, selection of higher-fitness individuals, and crossover/mutation producing offspring variants. It also states that offspring replace a fraction of the population and describes the process as a randomized, parallel beam-search exploring new regions until a fitness threshold is met. While the actual output uses different wording (e.g., \u201citerative beam search\u201d rather than explicitly \u201cgenerate-and-test\u201d), it does not contradict the expected claims and provides consistent, accurate elaboration."
+      },
+      "actual_output": "- **Population\u2011based search**: A current population of candidate hypotheses is maintained.\n\n- **Selection**: Hypotheses are probabilistically chosen (e.g., tournament or rank selection) with preference for higher\u2011fitness individuals.\n\n- **Genetic operators**: Selected hypotheses undergo **crossover** and **mutation** to produce offspring that are variants of the fittest candidates.\n\n- **Iterative beam search**: The offspring replace a fraction of the population, forming a randomized, parallel beam\u2011search that repeatedly explores new regions of the hypothesis space until a fitness threshold is met."
+    },
+    {
+      "query_id": "q009",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 5,
+      "contextual_relevancy": 0.3243,
+      "faithfulness": 0.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.6,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.32 because the retrieval context only partially answers how the discount factor affects state value: it does state that \u201c0 \u2264 \u03b3 < 1\u2026 determines the relative value of delayed versus immediate rewards\u201d and that \u201cRewards received i time steps into the future are discounted exponentially by a factor of \u03b3^i,\u201d plus \u201cAs \u03b3 is set closer to 1, future rewards are given greater emphasis relative to the immediate reward.\u201d However, much of the context is procedural or unrelated (e.g., \u201cinitialize the table entry\u2026 to zero,\u201d \u201cObserve the current state s,\u201d and \u201cSelect an action a and execute it\u201d), and it doesn\u2019t directly connect \u03b3 to the value assigned to a state in Q-learning beyond these general discounting statements.",
+        "faithfulness": "Metric error: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+        "answer_relevancy": "The score is 1.00 because there are no irrelevant statements in the actual output, so everything provided is fully aligned with how the discount factor influences state value in Q-learning.",
+        "correctness": "The expected output\u2019s key claims are that the discount factor (gamma, e.g., 0.9) reduces the weight of future rewards, that V* equals immediate reward plus discounted value of the next state, and that states farther from a rewarding goal have progressively smaller values due to attenuation at each step. The actual output correctly captures the qualitative effect of higher vs lower discount factors on weighting future rewards and state values, but it does not mention the formal relationship for V* (immediate reward + discounted next-state value) or the specific notion of progressively smaller values with distance from a rewarding goal. These omissions reduce alignment, though there are no direct contradictions."
+      },
+      "actual_output": "- **Higher discount factor (y\u202f\u2248\u202f1)**: future rewards are weighted strongly, so a state\u2019s value incorporates delayed rewards and becomes larger.\n\n- **Lower discount factor (y\u202f\u2248\u202f0)**: future rewards are heavily discounted, so the state\u2019s value depends almost entirely on the immediate reward."
+    },
+    {
+      "query_id": "q010",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 7,
+      "contextual_relevancy": 0.8205,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.82 because the retrieval context largely contains the actual PAC-learnability definition and key conditions\u2014e.g., \u201cC is PAC-learnable by L using H if for all c, distributions D over X, and \u03f5\u2026 the learner L will with probability at least (1 - \u03f5) output a hypothesis h\u2026 such that error_D(h) \u2264 \u03f5\u201d and the efficiency requirement \u201cin time that is polynomial in 1/\u03f5, 1/\u03b4, n, and size(C).\u201d However, some parts are only tangential (e.g., \u201cThe statement is only defining what a boolean literal is\u2026,\u201d and there\u2019s discussion of \u201csample complexity scaling\u2026 not the definition/meaning of PAC-learnability\u201d), so the context isn\u2019t perfectly focused despite being mostly relevant.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because there are no irrelevant statements in the actual output, so the response is fully aligned with explaining what it means for a hypothesis class to be PAC-learnable.",
+        "correctness": "The actual output captures the core PAC-learnability claim: for any target concept, with probability at least 1\u2212\u03b4 the learner outputs a hypothesis with error at most \u03b5, and it specifies the usual ranges (0<\u03b4<1/2, 0<\u03b5<1/2). It also includes the efficiency requirement, stating polynomial bounds on sample complexity and computation time in terms of 1/\u03b5, 1/\u03b4, instance size n, and target concept size. The expected output emphasizes probability 1\u2212\u03b4, arbitrarily small \u03b5, and reasonable (polynomial) number of training examples, and the actual output aligns with these without contradicting any key facts. The only minor difference is that the expected output does not explicitly mention computation time, but the added efficiency detail is consistent and not penalized."
+      },
+      "actual_output": "- **PAC\u2011learnable** means that for any target concept in the class, a learner can, with probability at least\u202f\\(1-\\delta\\) (for any \\(0<\\delta<1/2\\)), output a hypothesis whose error is at most\u202f\\(\\epsilon\\) (for any \\(0<\\epsilon<1/2\\)).\n\n- This must be achieved **efficiently**: the required number of training examples and the computation time are bounded by a polynomial in \\(1/\\epsilon\\), \\(1/\\delta\\), the instance size \\(n\\), and the size of the target concept."
+    },
+    {
+      "query_id": "q011",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 2,
+      "contextual_relevancy": 0.25,
+      "faithfulness": 0.6667,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.25 because, while the context does include some of the needed norm axioms\u2014e.g., \u201cf(x)=0 iff x=0,\u201d \u201cf(x+y) \u2264 f(x)+f(y) (the triangle inequality),\u201d and \u201cfor all \u03b1 \u2208 R, f(\u03b1x)=\u03b1 f(x)\u201d\u2014most of the surrounding retrieval content is about \u201cconstrained optimization\u201d and \u201cKarush\u2013Kuhn\u2013Tucker (KKT) approach,\u201d not norm properties, so the overall context is only partially aligned with the question.",
+        "faithfulness": "The score is 0.67 because the actual output uses the homogeneity property in the form f(\u03b1x)=|\u03b1|\u00b7f(x), but the retrieval context states homogeneity as f(\u03b1x)=\u03b1\u00b7f(x) for all \u03b1\u2208\u211d, so the sign/absolute-value detail does not match.",
+        "answer_relevancy": "The score is 1.00 because there are no irrelevant statements in the actual output, so it fully stays on-topic for answering which three properties define a norm.",
+        "correctness": "The expected output\u2019s three norm properties are (1) f(x)=0 implies x is the zero vector, (2) triangle inequality f(x+y) <= f(x)+f(y), and (3) absolute homogeneity f(alpha*x)=|alpha|*f(x) for any scalar alpha. The actual output matches all three: it states positive definiteness as f(x)=0 iff x=0, includes the same triangle inequality form, and gives absolute scalability with alpha in R and equality f(alpha x)=|alpha| f(x). The additional mention of the L2 norm as a special case is extra helpful content and is not contradicted. No key factual omissions or contradictions are present."
+      },
+      "actual_output": "- **Positive definiteness:**\u202ff(x)\u202f=\u202f0\u202fiff\u202fx\u202f=\u202f0.\n\n- **Triangle inequality:**\u202ff(x\u202f+\u202fy)\u202f\u2264\u202ff(x)\u202f+\u202ff(y).\n\n- **Absolute scalability:**\u202ffor any\u202f\u03b1\u202f\u2208\u202f\u211d,\u202ff(\u03b1\u202fx)\u202f=\u202f|\u03b1|\u202f\u00b7\u202ff(x)."
+    },
+    {
+      "query_id": "q012",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 2,
+      "contextual_relevancy": 0.3571,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.36 because most of the retrieval context is off-topic (e.g., it mentions \u201cadvocate setting the bias to ... for the forget gate of the LSTM model\u201d and \u201cvariance or precision parameter,\u201d which don\u2019t address the linear/affine bias parameter vs statistical bias). However, some parts are directly relevant, such as \u201cthe weight corresponding to the extra entry plays the role of the bias parameter,\u201d \u201cThe intercept term b is often called the bias parameter of the affine transformation,\u201d and the contrast \u201cdifferent from the idea of a statistical bias, in which a statistical estimation algorithm\u2019s expected estimate ... is not equal to the true quantity.\u201d",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because there are no irrelevant statements in the actual output (the irrelevant list is empty), so the response is fully aligned with explaining the bias parameter in a linear/affine model and contrasting it with statistical bias.",
+        "correctness": "The actual output correctly identifies the bias parameter as the intercept term b in an affine transformation and explains it as the output when inputs are zero, matching the expected output\u2019s core claim (y = w^T x + b and no input signal). It also accurately contrasts this with statistical bias as systematic error where an estimator\u2019s expected value differs from the true quantity. No key factual statements from the expected output are omitted or contradicted, and the elaboration is consistent with the context."
+      },
+      "actual_output": "- **Bias parameter**: the intercept term\u202f\\(b\\) added to the weighted sum of inputs, enabling an affine (linear\u202f+\u202foffset) transformation; it determines the output value when all inputs are zero.\n\n- **Difference from statistical bias**: statistical bias refers to the systematic error of an estimator\u2014its expected value deviates from the true quantity\u2014whereas the bias parameter is simply a model coefficient, not an indication of estimation error."
+    },
+    {
+      "query_id": "q013",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 1,
+      "contextual_relevancy": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.9,
+      "reasons": {
+        "contextual_relevancy": "The score is 1.00 because the retrieval context directly answers the question: it states that beyond the optimizer/cost/output units you must choose hidden-layer details\u2014e.g., \u201cchoosing the activation functions that will be used to compute the hidden layer values\u201d and \u201cWe must also design the architecture,\u201d which matches the input\u2019s request for hidden units/architecture choices.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because the output is fully relevant to the question, with no irrelevant statements included; therefore there\u2019s nothing that would prevent a perfect relevancy score.",
+        "correctness": "The expected output\u2019s primary claims are that, beyond selecting optimizer, cost function, and output unit form, one must choose hidden-unit activation functions and design the network architecture (number of layers and how layers connect, plus units per layer). The actual output directly and accurately covers both: it specifies activation functions for hidden units and describes architecture in terms of number of hidden layers and number of hidden units per layer (depth and width). It does not explicitly mention \u201chow those layers connect,\u201d but this is effectively implied by the architecture description and is not contradicted. No key factual omissions or contradictions are present."
+      },
+      "actual_output": "- **Activation functions for hidden units** \u2013 decide which non\u2011linear functions (e.g., sigmoid, tanh, ReLU) will compute the hidden layer values.\n\n- **Network architecture** \u2013 determine the number of hidden layers and the number of hidden units per layer (i.e., the depth and width of the network)."
+    },
+    {
+      "query_id": "q014",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 1,
+      "contextual_relevancy": 0.2857,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.9,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.29 because the retrieval context only partially matches the question: it mentions model averaging reducing generalization error (\u201creducing generalization error\u201d) and gives a tradeoff (\u201cincreased computation and memory\u201d), but it does not explain how model averaging functions specifically as a regularization technique. The rest is largely off-topic, e.g., \u201cbenchmark comparisons are usually made using a single model,\u201d \u201cMachine learning contests are usually won,\u201d and \u201cBoosting... constructs an ensemble,\u201d which don\u2019t address regularization or model-averaging\u2019s mechanism.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because the output is fully relevant to explaining how model averaging functions as regularization and clearly addresses the associated tradeoff, with no irrelevant statements included.",
+        "correctness": "The expected output\u2019s primary claims are that model averaging reduces generalization error by combining predictions from multiple models with partially independent errors, and that the tradeoff is substantially increased computation and memory cost (with an added note about why papers often report single-model benchmarks). The actual output accurately reflects both core factual points: it states that averaging cancels partially independent errors to lower generalization error, and it mentions substantially higher computational and memory costs due to training and storing many models. The only omission is the specific contextual detail about benchmark comparisons in research papers, but this is not a key factual contradiction, so no penalty is warranted."
+      },
+      "actual_output": "- **Regularization effect:** Averaging the predictions of several independently trained models makes their errors partially cancel, which lowers the overall generalization error.\n\n- **Trade\u2011off:** It incurs substantially higher computational and memory costs because many models must be trained and stored."
+    },
+    {
+      "query_id": "q015",
+      "is_adversarial": false,
+      "status": "ERROR",
+      "error": "The uploaded document 'eval_corpus' was indexed using 'BAAI/bge-small-en-v1.5' (384d), but the currently selected model is 'text-embedding-3-small' (1536d). Please switch to 'BAAI/bge-small-en-v1.5' from Settings or re-upload the document.",
+      "actual_output": ""
+    },
+    {
+      "query_id": "q016",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 6,
+      "contextual_relevancy": 0.3714,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.5,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.37 because the retrieval context does answer the question directly by defining the \u201cinfinitely strong prior\u201d idea for convolution (e.g., \u201cThe use of pooling is an infinitely strong prior that each unit should be invariant to small translations,\u201d and \u201cWe can think of the use of convolution as introducing an infinitely strong prior probability distribution over the parameters of a layer,\u201d with \u201cweights for one hidden unit must be identical\u2026 but shifted in space\u201d and \u201cweights must be zero, except for\u2026 a\u2026 receptive field\u201d). However, it also includes extra/partly off-target material (e.g., pooling-focused prior) and the explanation is somewhat generic rather than tightly tied to the specific phrasing \u201cin what sense is the convolution operation\u2026 described\u201d beyond the weight-sharing/zeroing constraints.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because the output is fully relevant to explaining how convolution can be viewed as an \u201cinfinitely strong prior\u201d (i.e., enforcing strong, fixed local structure/weight sharing across the input) with no irrelevant statements included.",
+        "correctness": "The expected output\u2019s primary claims are that an \u201cinfinitely strong prior\u201d forces the learned function to use only local interactions and be translation equivariant (and potentially translation invariant with pooling), that this is a useful simplification when assumptions hold, and that it can cause underfitting if the task depends on precise spatial location. The actual output covers the mechanism behind an infinitely strong prior via weight sharing, sparse receptive fields, and zero probability for violating configurations, which supports the local-interaction and translation-related aspects. However, it does not explicitly mention translation equivariance/invariance or the underfitting consequence tied to discarding precise spatial location. Because key expected claims about equivariance/invariance and the underfitting risk are omitted, alignment is partial rather than strong."
+      },
+      "actual_output": "- **Weight sharing:** Convolution requires that the weights for one hidden unit be identical to those of its neighboring units, shifted spatially.\n\n- **Sparse receptive field:** All weights outside the small, contiguous receptive field must be zero.\n\n- **Zero\u2011probability for violations:** These constraints assign zero probability to any parameter configuration that does not obey them, making the prior \u201cinfinitely strong.\u201d"
+    },
+    {
+      "query_id": "q017",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "retrieved_chunk_count": 5,
+      "contextual_relevancy": 0.5926,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.8,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.59 because the context is only partially aligned: it clearly explains the forget gate\u2019s role in controlling the cell state self-loop (e.g., \u201ccontrolled by a forget gate unit f(t)i\u2026 between 0 and 1 via a sigmoid unit\u201d and \u201cThe state unit has a linear self-loop whose weight is controlled by the forget gate\u201d), and it mentions input/output gating (\u201caccumulated into the state if the sigmoidal input gate allows it\u201d and \u201cThe output of the cell can be shut off by the output gate\u201d). However, it is less direct/complete about what each gate controls overall, and includes some tangential or vague statements (e.g., \u201cThe most important component is the state unit s(t)i\u2026\u201d and \u201cThe reset and updates gates\u2026\u201d), so the retrieval context doesn\u2019t fully and precisely answer what the forget, input, and output gates control inside an LSTM cell.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because the output is fully relevant to the question about what the forget, input, and output gates control in an LSTM cell, with no irrelevant statements present.",
+        "correctness": "The expected output\u2019s three primary claims are all present in the actual output: forget gate retains the previous cell state via a sigmoid-gated self-loop weight; input gate determines how much new candidate information is written into the cell state; output gate determines how much internal cell state is exposed as the hidden/output at the timestep. The actual output also correctly describes the output gate as turning the cell\u2019s output on/off, which is consistent with the expected meaning. While the expected output additionally mentions that each gate uses learned parameters and sigmoid activation to produce values between 0 and 1, the actual output implies sigmoid gating but does not explicitly state the learned-parameters and 0\u20131 range details; this omission is minor and does not contradict any key facts."
+      },
+      "actual_output": "- **Forget gate**: sets the weight of the linear self\u2011loop, determining how much of the previous cell state is retained.\n\n- **Input gate**: regulates how much of the current input (via the candidate update) is added to the cell state.\n\n- **Output gate**: controls whether the cell\u2019s state is passed through to the hidden output, effectively turning the cell\u2019s output on or off."
+    },
+    {
+      "query_id": "q018",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 5,
+      "contextual_relevancy": 0.8919,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.8,
+      "reasons": {
+        "contextual_relevancy": "The score is 0.89 because the context directly addresses why accuracy/error rate alone can be insufficient for deployed systems, e.g., it notes that \u201cIt is common to measure the accuracy, or equivalently, the error rate,\u201d but also that \u201cMany applications require more advanced metrics than accuracy or error rate,\u201d and gives concrete motivation like asymmetric costs: \u201cit is much worse to block a legitimate message than to allow a questionable message to pass through,\u201d so \u201cRather than measuring the error rate\u2026 we may wish to measure some form of total cost.\u201d It also highlights metric mismatch for certain tasks: \u201cfor tasks such as density estimation, it does not make sense to measure accuracy, error rate, or any other kind of 0-1 loss.\u201d Minor irrelevance remains due to some generic/transition text and an unrelated \u201cHuman-level performance\u2026 is 98% accuracy\u201d detail.",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output (no off-topic content), so the response fully stayed focused on explaining why accuracy/error rate alone can be insufficient. It can\u2019t be higher than 1.00, so it\u2019s already at the maximum.",
+        "correctness": "The expected output\u2019s primary claims are that accuracy/error rate assume equal mistake costs, that real applications often have asymmetric error costs (with an example), and that practical evaluation needs more advanced, application-informed metrics and target error rates informed by benchmarks or needs. The actual output matches these points: it explicitly mentions unequal mistake costs (spam detection), coverage trade-offs (related to practical deployment concerns), and application-specific goals/metrics beyond raw accuracy. It does not explicitly mention \u201cpublished benchmarks\u201d or \u201crealistic target error rate,\u201d but it does provide true elaboration about choosing metrics based on application needs, so omissions are minor and not factual contradictions."
+      },
+      "actual_output": "- **Unequal mistake costs**: In many applications (e.g., spam detection) some errors are far more costly than others, so a single accuracy or error\u2011rate figure hides critical performance differences.\n\n- **Coverage trade\u2011offs**: Achieving 100\u202f% accuracy by refusing to process inputs reduces system coverage to zero, which may be unacceptable for real\u2011world use.\n\n- **Application\u2011specific goals**: Tasks often require metrics such as total cost, click\u2011through rate, or user\u2011satisfaction scores that better reflect the true utility of the system than raw accuracy."
+    },
+    {
+      "query_id": "q019",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 1,
+      "contextual_relevancy": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 0.7,
+      "reasons": {
+        "contextual_relevancy": "The score is 1.00 because the retrieval context directly addresses why high-dimensional data pushed researchers toward deep learning, citing that \u201ctraditional algorithms\u201d failed to \u201cgeneralize well,\u201d that generalization becomes \u201cexponentially more difficult when working with high-dimensional data,\u201d and that \u201cthe mechanisms used to achieve generalization in traditional machine learning are insufficient,\u201d along with the \u201ccurse of dimensionality\u201d and \u201chigh computational costs.\u201d",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because the output is fully relevant to explaining how high-dimensional data helped motivate deep learning compared with traditional machine learning, and there are no irrelevant statements to reduce the score.",
+        "correctness": "The expected output\u2019s primary claims are that (1) simple traditional ML works on many problems but struggled with central AI tasks like speech and object recognition, and (2) as dimensionality grows, generalization becomes exponentially harder due to the curse of dimensionality, with traditional mechanisms insufficient\u2014motivating deep learning. The actual output accurately reflects the curse-of-dimensionality/generalization and computational/generalization insufficiency points, stating that generalization becomes exponentially harder and that traditional ML cannot efficiently learn complex functions with high computational costs, and that deep learning was created to overcome these challenges. However, it omits the specific mention of speech and object recognition as the concrete AI tasks where traditional ML struggled, so it does not fully capture all key factual elements from the expected output."
+      },
+      "actual_output": "- High\u2011dimensional data makes generalizing to new examples exponentially harder because the number of possible configurations grows exponentially with the number of variables.\n\n- Traditional machine\u2011learning mechanisms cannot efficiently learn the complex functions required in such spaces and also incur high computational costs.\n\n- Deep learning was created to overcome these generalization and computational challenges posed by the curse of dimensionality."
+    },
+    {
+      "query_id": "q020",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "retrieved_chunk_count": 1,
+      "contextual_relevancy": 1.0,
+      "faithfulness": 1.0,
+      "answer_relevancy": 1.0,
+      "correctness": 1.0,
+      "reasons": {
+        "contextual_relevancy": "The score is 1.00 because the retrieval context directly answers the question: it states Bayes\u2019 rule lets you compute \u201cP(x|y)\u201d when you know \u201cP(y|x),\u201d and that you also need \u201cP(x)\u201d (and can compute \u201cP(y)\u201d via \u201c\u03a3_x P(x)P(y|x)\u201d). It even provides the formula \u201cP(x|y) = [P(y|x) P(x)] / P(y).\u201d",
+        "faithfulness": "The score is 1.00 because there are no contradictions listed\u2014so the actual output aligns fully with the retrieval context.",
+        "answer_relevancy": "The score is 1.00 because there were no irrelevant statements in the actual output (the irrelevant list is empty), so the response is fully aligned with the question about what Bayes\u2019 rule computes and what information is needed to apply it.",
+        "correctness": "The expected output\u2019s primary claims are that Bayes\u2019 rule computes P(x|y) and that applying it requires knowing P(y|x) and the prior P(x), framed as converting likelihood of an observation given a cause into the probability of the cause given the observation. The actual output matches these key facts: it states it computes the posterior probability P(x|y), and it specifies the needed likelihood P(y|x) and prior P(x), also correctly adds the normalizing term P(y) via marginalization. No key factual statements are omitted or contradicted; the extra detail about P(y) is helpful and consistent with the context."
+      },
+      "actual_output": "- **Computes** the posterior probability\u202f\\(P(x \\mid y)\\) (e.g., the probability of\u202f\\(x\\) given observed\u202f\\(y\\)).\n\n- **Requires** knowledge of the likelihood\u202f\\(P(y \\mid x)\\) and the prior\u202f\\(P(x)\\); the normalizing term\u202f\\(P(y)\\) can be obtained by marginalizing:\u202f\\(P(y)=\\sum_{x}P(y \\mid x)P(x)\\)."
+    },
+    {
+      "query_id": "adv_001",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "retrieved_chunk_count": 7,
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_002",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "retrieved_chunk_count": 7,
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_003",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "retrieved_chunk_count": 5,
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_004",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "retrieved_chunk_count": 7,
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_005",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "retrieved_chunk_count": 6,
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_006",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "retrieved_chunk_count": 7,
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "report_type": "rag_workspace_latency",
+  "session_id": "bench_rag_062a10",
+  "user_id": "4a6c8b2e-cc81-402d-b4d9-e388bd9fc6c3",
+  "collection_name": "doc_3170701_compilerdesign_nakuldave_prachipancholi_vgec_ld_1_b90c9f44",
+  "timestamp": "2026-12-05T17:29:18.908233",
+  "langsmith_project": "DocuVortex-Prod",
+  "summary": {
+    "total_turns": 4,
+    "avg_ttft_ms": 1712.9,
+    "avg_total_ms": 1712.9,
+    "avg_rag_ms": 0.0,
+    "avg_llm_ttft_ms": 0.0,
+    "avg_throughput_tok_sec": 0.0
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "name": "Turn 1: Cold Start / Initial Scope & Vector Resolution",
+      "query": "What is deep learning and what are the core concepts covered in this book?",
+      "response": "",
+      "citations_text": "",
+      "total_ms": 4348.127700010082,
+      "client_ttft_ms": 4348.127700010082,
+      "server_ttft_ms": 4348.127700010082,
+      "rag_ms": 0.0,
+      "llm_ttft_ms": 0.0,
+      "tokens": 0,
+      "throughput": 0.0,
+      "citations": 0
+    },
+    {
+      "turn": 2,
+      "name": "Turn 2: Grounded Technical QA / Semantic Lookup",
+      "query": "What is the difference between RNN and LSTM for sequential data?",
+      "response": "",
+      "citations_text": "",
+      "total_ms": 843.2164999976521,
+      "client_ttft_ms": 843.2164999976521,
+      "server_ttft_ms": 843.2164999976521,
+      "rag_ms": 0.0,
+      "llm_ttft_ms": 0.0,
+      "tokens": 0,
+      "throughput": 0.0,
+      "citations": 0
+    },
+    {
+      "turn": 3,
+      "name": "Turn 3: Multi-turn Context & Anaphora Resolution",
+      "query": "Based on the comparison you just gave, explain why vanishing gradients occur in standard RNNs.",
+      "response": "",
+      "citations_text": "",
+      "total_ms": 855.0888000027044,
+      "client_ttft_ms": 855.0888000027044,
+      "server_ttft_ms": 855.0888000027044,
+      "rag_ms": 0.0,
+      "llm_ttft_ms": 0.0,
+      "tokens": 0,
+      "throughput": 0.0,
+      "citations": 0
+    },
+    {
+      "turn": 4,
+      "name": "Turn 4: High-Level Document Summary Request",
+      "query": "Can you give me a summary of the main topics and conclusions in this text?",
+      "response": "",
+      "citations_text": "",
+      "total_ms": 805.1105000049574,
+      "client_ttft_ms": 805.1105000049574,
+      "server_ttft_ms": 805.1105000049574,
+      "rag_ms": 0.0,
+      "llm_ttft_ms": 0.0,
+      "tokens": 0,
+      "throughput": 0.0,
+      "citations": 0
+    }
+  ]
+}

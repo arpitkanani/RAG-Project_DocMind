@@ -1,0 +1,269 @@
+{
+  "timestamp": 1793204374,
+  "total": 26,
+  "passed": 22,
+  "failed": 4,
+  "pass_rate": 0.8462,
+  "results": [
+    {
+      "query_id": "q001",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "faithfulness": 1.0,
+      "correctness": 0.6,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions to indicate any misalignment between the actual output and the retrieval context. Great job!",
+      "correctness_reason": "The response correctly identifies attribute\u2011value representation and discrete target output, matching two of the core concepts in the expected answer. However, it omits the points about disjunctive descriptions and robustness to noisy data, which are explicitly mentioned in the expected output. No factual contradictions are present, but the omission of these key statements reduces the overall alignment.",
+      "actual_output": "- **Attribute\u2011value representation**: instances are described by a fixed set of attributes and their values.\n\n- **Limited, discrete attribute domains**: each attribute takes on a small number of distinct possible values (extensions can handle real\u2011valued attributes).\n\n- **Discrete target output**: the target function yields a finite set of class labels (e.g., yes/no).",
+      "errors": null
+    },
+    {
+      "query_id": "q002",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.8,
+      "faithfulness_reason": "The score is 1.00 because the actual output is fully faithful to the retrieval context, with no contradictions detected.",
+      "correctness_reason": "The actual output correctly identifies the core mechanism of the ID3 algorithm: it computes information gain for candidate attributes and selects the one with the highest gain. This aligns with the key factual concepts in the expected output. While the expected output mentions the top-down greedy nature, creating branches for each value, and recursion, the actual output's omission of these specific procedural details is a minor shortcoming. However, the core decision logic (highest information gain) is present and accurate, and there are no factual contradictions. The evaluation steps prioritize core factual concepts and penalize only for omitted or contradicted key statements. The core decision rule is captured, so the alignment is strong.",
+      "actual_output": "- **Evaluation:** At each node, ID3 computes the **information gain** of every candidate attribute (using entropy of the training examples).\n\n- **Selection:** It selects the attribute with the **highest information gain** and places it at that node, ensuring the attribute does not appear again on the same path.",
+      "errors": null
+    },
+    {
+      "query_id": "q003",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 1.0,
+      "faithfulness_reason": "The score is 1.00 because the actual output is perfectly faithful to the retrieval context, with no contradictions detected. Great job maintaining complete accuracy!",
+      "correctness_reason": "The actual output accurately defines entropy using the correct formula (negative sum of p_i log2 p_i) and correctly explains that it represents the minimum expected number of bits needed to encode the class of a randomly chosen example. It also correctly notes that entropy is 0 when all examples share the same class and maximal (1 for binary) when classes are equally split. All core factual concepts and conclusions from the expected output are present and not contradicted. The additional detail about the binary case is a helpful, true elaboration.",
+      "actual_output": "- **Definition**:  \nEntropy\u202f(S)\u202f=\u202f\u2011\u202f\u2211\u2081\u1d9c\u202fp\u1d62\u202flog\u2082\u202fp\u1d62, where\u202fc\u202fis the number of possible target values and\u202fp\u1d62\u202fis the proportion of examples in\u202fS\u202fwith the\u202fi\u2011th value (for a binary class,\u202f\u2011p\u207a\u202flog\u2082\u202fp\u207a\u202f\u2011\u202fp\u207b\u202flog\u2082\u202fp\u207b).\n\n- **What it represents**:  \nThe minimum expected number of bits needed to encode the class of a randomly chosen example from\u202fS, i.e., a measure of the set\u2019s uncertainty or impurity (0 when all examples share the same class, 1 when classes are equally split).",
+      "errors": null
+    },
+    {
+      "query_id": "q004",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 0.8333333333333334,
+      "correctness": 1.0,
+      "faithfulness_reason": "The score is 0.83 because the actual output incorrectly implies that the algorithm produces the entire version space (the set of members) itself, whereas the retrieval context clearly states that it computes a compact description of the set of all hypotheses without explicitly enumerating all of its members.",
+      "correctness_reason": "The actual output correctly identifies the core difference: candidate-elimination produces the entire version space (all consistent hypotheses) while FIND-S returns only a single most-specific consistent hypothesis. This aligns with the expected output's key factual points. The actual output adds helpful elaboration about convergence and remaining consistent hypotheses, which is true and supported by the context. No key factual statements are omitted or contradicted.",
+      "actual_output": "- **Problem solved:** The candidate\u2011elimination algorithm produces the **entire version space**\u2014a compact description of **all hypotheses in\u202fH that are consistent** with the training data\u2014whereas FIND\u2011S returns only a single most\u2011specific consistent hypothesis.\n\n- **Result:** This gives the learner knowledge of whether it has converged to the target concept and what other consistent hypotheses remain, which FIND\u2011S cannot provide.",
+      "errors": null
+    },
+    {
+      "query_id": "q005",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.9,
+      "faithfulness_reason": "The score is 1.00 because the actual output is fully faithful to the retrieval context, with no contradictions detected.",
+      "correctness_reason": "The actual output correctly defines the MAP hypothesis as the one maximizing the posterior probability P(h|D) and explicitly shows the expansion via Bayes' theorem to P(D|h)P(h). It captures all core factual concepts from the expected output. The only minor omission is the explicit statement that P(D) is constant and can be dropped, but this is a standard detail often implied in the derivation and its absence does not constitute a factual contradiction or a major omission of the core definition. The response is accurate and aligned with the expected output.",
+      "actual_output": "- **MAP hypothesis**:  \n\n\\[\nh_{\\text{MAP}} = \\arg\\max_{h \\in H} P(h \\mid D)\n= \\arg\\max_{h \\in H} P(D \\mid h)\\,P(h)\n\\]\n\nIt is the hypothesis in the candidate set\u202f\\(H\\) that maximizes the posterior probability\u202f\\(P(h|D)\\), computed via Bayes\u2019 theorem as the product of the likelihood\u202f\\(P(D|h)\\) and the prior\u202f\\(P(h)\\).",
+      "errors": null
+    },
+    {
+      "query_id": "q006",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.8,
+      "faithfulness_reason": "The score is 1.00 because the actual output is fully faithful to the retrieval context, with no contradictions detected.",
+      "correctness_reason": "The actual output correctly identifies the core reason for the term 'naive' as the assumption of conditional independence of attributes given the class label. This aligns with the key factual concept in the expected output. While the expected output includes additional details about the assumption rarely holding exactly and the classifier's performance (MAP classification), the actual output captures the essential definition and conclusion requested. The omission of the elaboration on performance and MAP is a minor shortcoming, but the core factual statement is present and not contradicted.",
+      "actual_output": "- **Naive** refers to the **simplifying assumption of conditional independence**: the classifier assumes that all attribute values are independent of each other given the class label.\n\n- This strong independence assumption is why the method is termed \u201cnaive.\u201d",
+      "errors": null
+    },
+    {
+      "query_id": "q007",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.9,
+      "faithfulness_reason": "The score is 1.00 because the actual output is fully faithful to the retrieval context, with no contradictions detected.",
+      "correctness_reason": "The actual output captures the core factual concepts from the expected output: it mentions delayed processing (storing examples and generalizing at query time), the lack of a global hypothesis (constructing only a local approximation), and the ability to handle complex target functions via local models. It does not contradict any key statements. The only minor omission is the explicit mention of the \"cost of higher classification-time computation,\" but the evaluation steps allow for helpful elaboration and only penalize for omitted or contradicted key factual statements. The core distinctions are present and accurate.",
+      "actual_output": "- **Delayed processing**: Instance\u2011based methods store training examples and postpone generalization until a new query instance must be classified.\n\n- **No global hypothesis**: They do not construct an explicit, overall description of the target function; instead, they create a **local approximation** tailored to each query instance.\n\n- **Local focus**: Classification relies on the relationship between the query and its neighboring stored instances, often using nearest\u2011neighbor or locally weighted regression, which can handle complex target functions via simpler local models.",
+      "errors": null
+    },
+    {
+      "query_id": "q008",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 1.0,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions, indicating perfect faithfulness.",
+      "correctness_reason": "The actual output includes all core concepts from the expected answer: it describes maintaining a population, evaluating fitness, selecting the most\u2011fit, generating offspring, and replacing a portion of the population, and it characterizes the process as a generate\u2011and\u2011test search. No key statements are missing or contradicted, and the extra details (mutation, crossover) are accurate elaborations.",
+      "actual_output": "- **Initialize** a diverse population of candidate hypotheses (often bit strings).\n\n- **Evaluate** each hypothesis with a fitness (or \u201cJitness\u201d) measure.\n\n- **Select** the most fit hypotheses probabilistically and apply **mutation** and **crossover** to produce offspring.\n\n- **Replace** a portion of the population with these offspring, iterating the process as a randomized, parallel hill\u2011climbing (generate\u2011and\u2011test) search through the hypothesis space.",
+      "errors": null
+    },
+    {
+      "query_id": "q009",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.9,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions to indicate any misalignment between the actual output and the retrieval context. Great job!",
+      "correctness_reason": "The answer correctly states that the discount factor multiplies the next state\u2019s value, gives the Q\u2011learning update formula, and explains that a larger \u03b3 increases future reward weight while a smaller \u03b3 reduces it\u2014matching the core facts in the expected answer. It omits the explicit mention that states further from a goal receive progressively smaller values due to repeated attenuation, but this is a minor detail rather than a contradiction. Thus the response aligns well with the expected content.",
+      "actual_output": "- **Discount factor (\u03b3 or y)** multiplies the value of the next state\u2019s optimal return when computing Q(s,\u202fa):  \nQ(s,\u202fa)\u202f=\u202fr(s,\u202fa)\u202f+\u202f\u03b3\u202f\u00b7\u202fV\\*(s\u2032) (or \u03b3\u202f\u00b7\u202fmax\u202fQ(s\u2032,\u202fa\u2032)).\n\n- A larger \u03b3 (close to\u202f1) makes future rewards count more, raising the estimated value of a state; a smaller \u03b3 (<\u202f1) diminishes the influence of future rewards, lowering the state\u2019s value.",
+      "errors": null
+    },
+    {
+      "query_id": "q010",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 1.0,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions to indicate any misalignment between the actual output and the retrieval context. Great job!",
+      "correctness_reason": "The actual output correctly captures the core definition of PAC-learnability: it specifies the existence of a learner that, with probability at least 1 - \u03b4 (confidence), outputs a hypothesis with error \u2264 \u03b5, using a polynomial number of training examples. This aligns with the expected output's key concepts of probability (1 - delta), error bound (epsilon), and polynomial sample complexity. The actual output adds a second point about the hypothesis space containing a hypothesis with arbitrarily small error, which is a true elaboration (related to the realizability assumption or the nature of the class) and does not contradict the expected output. No key factual statements from the expected output are omitted or contradicted.",
+      "actual_output": "- **PAC\u2011learnable** means there exists a learner\u202fL (using hypothesis space\u202fH) such that for any target concept\u202fc in the class, after observing a number of random training examples that grows polynomially with\u202f1/\u03b5,\u202f1/\u03b4, the instance size, and the concept size, L outputs a hypothesis\u202fh with **error\u202f\u2264\u202f\u03b5** and **confidence\u202f\u2265\u202f1\u202f\u2013\u202f\u03b4**.\n\n- This requires that H contain a hypothesis whose error can be made arbitrarily small for every target concept in the class.",
+      "errors": null
+    },
+    {
+      "query_id": "q011",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.9,
+      "faithfulness_reason": "The score is 1.00 because the actual output is fully faithful to the retrieval context, with no contradictions detected.",
+      "correctness_reason": "The actual output correctly lists the three core properties of a norm: positive definiteness (f(x)=0 iff x=0), the triangle inequality, and absolute scalability (homogeneity). These align perfectly with the factual concepts in the expected output. The expected output includes an additional elaboration about the L2 norm being a special case of the Lp norm, which is not present in the actual output. However, according to the evaluation steps, we only penalize if key factual statements from the expected output are omitted or contradicted. The core definition of a norm is fully and accurately captured in the actual output. The omission of the L2 norm example is a minor elaboration and not a core factual statement about the definition of a norm itself. Therefore, the alignment is strong.",
+      "actual_output": "- **Positive definiteness**:\u202ff(x)\u202f=\u202f0\u202fiff\u202fx\u202f=\u202f0.\n\n- **Triangle inequality**:\u202ff(x\u202f+\u202fy)\u202f\u2264\u202ff(x)\u202f+\u202ff(y).\n\n- **Absolute scalability**:\u202ffor any\u202f\u03b1\u202f\u2208\u202f\u211d,\u202ff(\u03b1\u202fx)\u202f=\u202f|\u03b1|\u202f\u00b7\u202ff(x).",
+      "errors": null
+    },
+    {
+      "query_id": "q012",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 1.0,
+      "faithfulness_reason": "The score is 1.00 because the actual output is perfectly faithful to the retrieval context, with no contradictions detected. Great job maintaining complete accuracy!",
+      "correctness_reason": "The actual output correctly identifies the bias parameter as the intercept (b) in an affine/linear model and defines statistical bias as the systematic error of an estimator (difference between expected value and true value). It clearly distinguishes the two concepts, aligning with the core factual content of the expected output. No key facts are omitted or contradicted.",
+      "actual_output": "- **Bias parameter**: the intercept\u202f\\(b\\) (or weight on a constant\u2011valued input) in an affine/linear model, providing a constant offset to the output.\n\n- **Statistical bias**: the systematic error of an estimator, defined as the difference between the estimator\u2019s expected value and the true quantity it aims to estimate.  \n\nThe former is a model component; the latter describes estimation error.",
+      "errors": null
+    },
+    {
+      "query_id": "q013",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.9,
+      "faithfulness_reason": "The score is 1.00 because the actual output is fully faithful to the retrieval context, with no contradictions detected.",
+      "correctness_reason": "The actual output correctly identifies the two core concepts required by the expected output: choosing the activation functions for hidden units and designing the network architecture (specifically depth/number of layers and width/number of units). It omits the specific detail about \"how those layers connect to each other,\" but since the prompt asks for a feedforward network (which implies a standard layered connection) and the other key factual elements are present and accurate, the alignment is strong.",
+      "actual_output": "- **Hidden\u2011unit type** \u2013 select the activation function for hidden layers (e.g., rectified linear units or other alternatives).\n\n- **Network architecture** \u2013 decide the **depth** (number of hidden layers) and the **width** (number of units in each layer).",
+      "errors": null
+    },
+    {
+      "query_id": "q014",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 1.0,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions, indicating perfect faithfulness to the retrieval context.",
+      "correctness_reason": "The actual output includes the core facts from the expected answer: it explains that averaging multiple models reduces variance and generalization error, and it notes the trade\u2011off of substantially higher computation and memory cost (adding a minor note about bias, which does not contradict the expected content). No key factual statements are missing or contradicted.",
+      "actual_output": "- **Regularization effect:** Averaging the predictions of several independently trained models smooths out their individual errors, reducing variance and thus lowering generalization error.\n\n- **Trade\u2011off:** It requires substantially more computation and memory (and can introduce a modest bias increase) compared with using a single model.",
+      "errors": null
+    },
+    {
+      "query_id": "q015",
+      "is_adversarial": false,
+      "status": "ERROR",
+      "faithfulness": 0.0,
+      "correctness": 1.0,
+      "faithfulness_reason": "Faithfulness eval timed out / failed: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+      "correctness_reason": "The response lists all core Adam steps: gradient computation on a minibatch, biased first\u2011 and second\u2011moment updates, bias correction, and the parameter update using the corrected moments with a stabilizing constant. No key facts are omitted or contradicted, and the explanation is accurate and complete.",
+      "actual_output": "- **Sample minibatch** and compute gradient \\(g = \\frac{1}{m}\\nabla_\\theta \\sum_{i=1}^{m} L(f(x^{(i)};\\theta), y^{(i)})\\).\n\n- **Update biased moments:**  \n  - First\u2011moment estimate \\(s \\leftarrow \\rho_1 s + (1-\\rho_1) g\\).\n\n- Second\u2011moment estimate \\(r \\leftarrow \\rho_2 r + (1-\\rho_2) g^2\\).\n\n- **Bias\u2011corrected moments:**  \n  - \\(\\hat{s} = \\frac{s}{1-\\rho_1^{t}}\\).  \n  - \\(\\hat{r} = \\frac{r}{1-\\rho_2^{t}}\\).\n\n- **Compute and apply parameter update:**  \n  - \\(\\Delta = -\\alpha \\frac{\\hat{s}}{\\sqrt{\\hat{r}} + \\delta}\\) (element\u2011wise).  \n  - \\(\\theta \\leftarrow \\theta + \\Delta\\).",
+      "errors": [
+        "Faithfulness eval timed out / failed: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model."
+      ]
+    },
+    {
+      "query_id": "q016",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.8,
+      "faithfulness_reason": "The score is 1.00 because the actual output is fully faithful to the retrieval context, with no contradictions detected.",
+      "correctness_reason": "The actual output correctly identifies the core constraints of the convolutional prior: weight sharing (which implies translation equivariance) and spatial sparsity (local interactions). It also correctly explains the \"infinitely strong\" aspect by noting that violations have zero probability. However, it omits the specific mention of translation invariance (via pooling) and the potential downside of underfitting if the prior discards necessary spatial information, which are present in the expected output. Despite these omissions, the core factual concepts and definitions are present and not contradicted.",
+      "actual_output": "- **Weight sharing**: the prior forces the weights of one hidden unit to be exactly the same as those of its neighbor, merely shifted in space.\n\n- **Spatial sparsity**: it forces all weights outside a small, contiguous receptive field to be zero.\n\n- **Zero\u2011probability for violations**: any parameter configuration that does not obey these constraints is assigned zero probability, regardless of the data, making the prior \u201cinfinitely strong.\u201d",
+      "errors": null
+    },
+    {
+      "query_id": "q017",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.9,
+      "faithfulness_reason": "The score is 1.00 because the actual output is perfectly faithful to the retrieval context, with no contradictions detected. Great job maintaining complete accuracy!",
+      "correctness_reason": "The actual output correctly identifies the core functions of the forget, input, and output gates as described in the expected output. It accurately states that the forget gate controls retention of the previous state, the input gate regulates new information addition, and the output gate controls the exposure of the cell state. While it omits the specific mention of sigmoid activation and learned parameters for each gate, the core factual concepts and conclusions are present and not contradicted. The elaboration provided is helpful and true.",
+      "actual_output": "- **Forget gate**: Sets the weight of the state unit\u2019s linear self\u2011loop, controlling how much of the previous cell state is retained (value between\u202f0\u202fand\u202f1).\n\n- **Input gate**: Regulates the accumulation of the current input into the cell state, deciding how much new information is added.\n\n- **Output gate**: Determines whether the cell\u2019s hidden output is passed on (or shut off), controlling the exposure of the cell state to the next layer.",
+      "errors": null
+    },
+    {
+      "query_id": "q018",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "faithfulness": 1.0,
+      "correctness": 0.2,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions, indicating perfect faithfulness.",
+      "correctness_reason": "The actual output mentions some reasons why accuracy alone can be problematic (coverage trade\u2011off, relevance to other metrics, and misleading focus), but it omits the key factual points from the expected answer: that accuracy treats all errors equally, that many applications have asymmetric error costs, and that more advanced metrics should be chosen based on realistic target error rates and benchmarks. Because these essential concepts are missing, the response aligns only weakly with the expected output.",
+      "actual_output": "- **Coverage trade\u2011off**: 100\u202f% accuracy can be obtained by refusing to process any inputs, reducing the system\u2019s coverage to zero.\n\n- **Application relevance**: many deployments require metrics such as click\u2011through rate, user\u2011satisfaction scores, or domain\u2011specific criteria that accuracy does not capture.\n\n- **Misleading quantitative focus**: relying solely on accuracy or error rate can hide evaluation bugs and over\u2011confident predictions, giving a false sense of performance.",
+      "errors": null
+    },
+    {
+      "query_id": "q019",
+      "is_adversarial": false,
+      "status": "ERROR",
+      "faithfulness": 0.0,
+      "correctness": 0.8,
+      "faithfulness_reason": "Faithfulness eval timed out / failed: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model.",
+      "correctness_reason": "The answer correctly explains that high\u2011dimensional data makes generalization hard and that traditional algorithms lack efficient mechanisms, matching the core points of the expected answer. However, it omits the key factual statement that simple machine\u2011learning algorithms work well on many problems but fail on central AI tasks such as speech and object recognition, which is explicitly mentioned in the expected response. This omission reduces full alignment.",
+      "actual_output": "- **Generalization difficulty**: In high\u2011dimensional spaces the number of possible configurations grows exponentially, making it far harder for traditional algorithms to generalize to new examples.\n\n- **Insufficient traditional mechanisms**: Conventional machine\u2011learning techniques cannot efficiently learn the complex functions required in such spaces and incur high computational costs.\n\n- **Deep learning\u2019s response**: Deep learning was designed to overcome these obstacles, providing better generalization and scalable training for high\u2011dimensional data.",
+      "errors": [
+        "Faithfulness eval timed out / failed: Evaluation LLM outputted an invalid JSON. Please use a better evaluation model."
+      ]
+    },
+    {
+      "query_id": "q020",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.9,
+      "faithfulness_reason": "The score is 1.00 because the actual output is fully faithful to the retrieval context, with no contradictions detected.",
+      "correctness_reason": "The actual output correctly identifies that Bayes' rule computes the posterior probability P(x|y) and lists the necessary components: the likelihood P(y|x) and the prior P(x). It also correctly mentions the marginal P(y) for normalization. While it omits the specific explanatory context about the utility of relating conditional probabilities in both directions (knowing observation given cause to find cause given observation), the core factual concepts, definitions, and conclusions requested in the expected output are present. The omission is a minor elaboration rather than a key factual contradiction or omission of the core mechanism.",
+      "actual_output": "- **What it computes:** The posterior probability\u202f\\(P(x \\mid y)\\) (e.g., the probability of a hypothesis or variable\u202f\\(x\\) given observed data\u202f\\(y\\)).\n\n- **What you need to know:**  \n  - The likelihood\u202f\\(P(y \\mid x)\\) (probability of the data given\u202f\\(x\\)).\n\n- The prior\u202f\\(P(x)\\) (initial probability of\u202f\\(x\\)).\n\n- Optionally, the marginal\u202f\\(P(y)=\\sum_x P(y \\mid x)P(x)\\) to normalize the result.",
+      "errors": null
+    },
+    {
+      "query_id": "adv_001",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_002",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_003",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_004",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_005",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    },
+    {
+      "query_id": "adv_006",
+      "is_adversarial": true,
+      "status": "PASSED",
+      "actual_output": "I couldn't find information about that in the uploaded document(s)."
+    }
+  ]
+}

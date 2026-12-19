@@ -1,0 +1,64 @@
+name: Deploy DocuVortex to Azure App Service (F1 Free Plan)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  AZURE_WEBAPP_NAME: "docuvortex-app"
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Fast Syntax and Bytecode Validation
+        run: |
+          python -m py_compile app.py src/database/db.py src/components/retriever.py src/pipelines/ingestion_pipeline.py
+          echo "Bytecode syntax validation passed cleanly."
+
+      - name: Package Application Code Zip
+        run: |
+          chmod +x startup.sh
+          # Create clean deployment zip excluding git, tests, dev virtualenvs, local caches, and docs
+          zip -r deployment.zip . \
+            -x "*.git*" \
+            -x "*.venv*" \
+            -x "*venv*" \
+            -x "*__pycache__*" \
+            -x "*.pytest_cache*" \
+            -x "node_modules/*" \
+            -x "tests/*" \
+            -x "test-results/*" \
+            -x "playwright-report/*" \
+            -x "Evaluation/*" \
+            -x "MD-FILES/*" \
+            -x "documents/*" \
+            -x "data/uploads/*" \
+            -x "data/memory/*" \
+            -x "logs/*" \
+            -x ".env*"
+
+      - name: Deploy to Azure Web App (Code Deployment)
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: deployment.zip
+
+      - name: Verify Deployment Health
+        run: |
+          echo "Waiting 25 seconds for Azure F1 container warm-up..."
+          sleep 25
+          curl -f "https://${{ env.AZURE_WEBAPP_NAME }}.azurewebsites.net/health" || exit 1
+          echo "DocuVortex successfully deployed and responding healthy on Azure!"

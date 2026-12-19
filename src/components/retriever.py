@@ -12,6 +12,7 @@ from langchain_core.runnables import RunnableConfig
 from langchain_qdrant import QdrantVectorStore
 from langsmith import traceable
 from qdrant_client import AsyncQdrantClient
+from qdrant_client.http import models as rest
 
 from src.components.vector_store import VectorStore
 from src.exception import (
@@ -63,7 +64,12 @@ STOP_WORDS = {
 class Retriever:
     """Handles single-collection and multi-collection retrieval with async search."""
 
-    def __init__(self, collection_names: List[str] | None = None):
+    def __init__(
+        self,
+        collection_names: List[str] | None = None,
+        max_query_variants: Optional[int] = None,
+        fetch_k: Optional[int] = None,
+    ):
         try:
             self.explicit_scope = collection_names is not None
             self.collection_names = [name for name in (collection_names or []) if name]
@@ -72,12 +78,12 @@ class Retriever:
             )
             self.search_type = config["retriever"]["search_type"]
             self.k = config["retriever"]["k"]
-            self.fetch_k = config["retriever"].get("fetch_k", self.k)
+            self.fetch_k = fetch_k if fetch_k is not None else config["retriever"].get("fetch_k", self.k)
             self.lambda_mult = config["retriever"].get("lambda_mult", 0.5)
             self.score_threshold = config["retriever"]["score_threshold"]
             self.collection_margin = config["retriever"].get("collection_margin", 0.78)
             self.doc_margin = config["retriever"].get("doc_margin", 0.55)
-            self.max_query_variants = config["retriever"].get("max_query_variants", 2)
+            self.max_query_variants = max_query_variants if max_query_variants is not None else config["retriever"].get("max_query_variants", 2)
         except Exception as e:
             raise CustomException(e, sys)
 
@@ -127,12 +133,13 @@ class Retriever:
             rerank_ms = (time.perf_counter() - t_rerank0) * 1000.0
 
             try:
-                from src.utils.perf import get_rag_perf
+                from src.utils.perf import get_rag_perf, record_rag_counts
                 perf_col = get_rag_perf()
                 if perf_col:
                     perf_col["collection_exists_check_ms"] = round(coll_check_ms, 1)
                     perf_col["query_variants_build_ms"] = round(var_build_ms, 1)
                     perf_col["rerank_ms"] = round(rerank_ms, 1)
+                    record_rag_counts(len(query_variants), len(collected_docs), len(ranked_docs))
             except Exception:
                 pass
 
@@ -194,10 +201,55 @@ class Retriever:
                 len(target_collections),
             )
             return docs
-        except (CollectionNotFoundError, KnowledgeBaseEmptyError, CollectionEmbeddingMismatchError, VectorStoreUnavailableError):
+        except (CollectionNotFoundError, KnowledgeBaseEmptyError, CollectionEmbeddingMismatchError):
             raise
-        except Exception as e:
+        except (VectorStoreUnavailableError, Exception) as e:
+            err_str = str(e).lower()
+            if any(k in err_str for k in ("connection", "connect", "timeout", "offline", "unreachable", "6333", "refused", "unavailable")):
+                logging.warning("⚡ Primary vector store unreachable (%s). Initiating autonomous PostgreSQL failover...", e)
+                return await self._fallback_retrieve_from_postgres(query, target_collections or self.collection_names)
             raise CustomException(e, sys)
+
+    async def _fallback_retrieve_from_postgres(
+        self, query: str, target_collections: List[str]
+    ) -> List[Tuple[Document, float, float]]:
+        """Autonomous failover: loads pre-saved chunks from PostgreSQL attachments when Qdrant is offline."""
+        try:
+            from src.database.db import get_db_cursor
+            logging.info("⚡ Activating autonomous PostgreSQL backup retrieval for %s", target_collections)
+            all_chunks = []
+            with get_db_cursor(commit=False) as cur:
+                cur.execute(
+                    "SELECT name, collection, extra FROM attachments WHERE collection = ANY(%s);",
+                    (target_collections or self.collection_names,),
+                )
+                rows = cur.fetchall()
+                for row in rows:
+                    extra = row.get("extra") or {}
+                    chunks_list = extra.get("chunks", []) if isinstance(extra, dict) else []
+                    for c in chunks_list:
+                        all_chunks.append(
+                            Document(
+                                page_content=c.get("content", ""),
+                                metadata={
+                                    "source": row.get("name", "document"),
+                                    "collection_name": row.get("collection", "default"),
+                                    **c.get("metadata", {}),
+                                },
+                            )
+                        )
+
+            if not all_chunks:
+                logging.warning("No pre-saved chunks found in PostgreSQL attachments for failover.")
+                return []
+
+            # Rerank against query using lexical scoring
+            ranked = self._rerank_documents(query, [(d, 0.75) for d in all_chunks])
+            logging.info("⚡ Autonomous failover successfully retrieved %d grounded chunks from PostgreSQL", len(ranked[:self.k]))
+            return ranked[:self.k]
+        except Exception as fb_err:
+            logging.warning("Autonomous PostgreSQL fallback retrieval note: %s", fb_err)
+            return []
 
     async def _resolve_target_collections(self) -> List[str]:
         now = time.time()
@@ -224,24 +276,43 @@ class Retriever:
             if all_cached:
                 return self.collection_names
 
+            try:
+                available = await self.vs.alist_collections()
+                for coll in available:
+                    _COLLECTION_EXISTS_CACHE[coll] = now
+
+                missing = [name for name in self.collection_names if name not in available]
+                if missing:
+                    # Defensive: check if attachments exist in postgres
+                    from src.database.db import get_db_cursor
+                    with get_db_cursor(commit=False) as cur:
+                        cur.execute("SELECT collection FROM attachments WHERE collection = ANY(%s);", (missing,))
+                        db_found = [r["collection"] for r in cur.fetchall()]
+                    really_missing = [m for m in missing if m not in db_found]
+                    if really_missing:
+                        raise CollectionNotFoundError(really_missing)
+                return self.collection_names
+            except CollectionNotFoundError:
+                raise
+            except Exception as e:
+                logging.warning("Could not contact remote Qdrant to list collections (%s); trusting session scope for failover", e)
+                return self.collection_names
+
+        # Unscoped / global fallback (e.g. CLI tools or background workers)
+        try:
             available = await self.vs.alist_collections()
             for coll in available:
                 _COLLECTION_EXISTS_CACHE[coll] = now
-
-            missing = [name for name in self.collection_names if name not in available]
-            if missing:
-                raise CollectionNotFoundError(missing)
-            return self.collection_names
-
-        # Unscoped / global fallback (e.g. CLI tools or background workers)
-        available = await self.vs.alist_collections()
-        for coll in available:
-            _COLLECTION_EXISTS_CACHE[coll] = now
-        if not available:
-            raise KnowledgeBaseEmptyError(
-                "No documents found. Please upload a document first."
-            )
-        return available
+            if not available:
+                raise KnowledgeBaseEmptyError(
+                    "No documents found. Please upload a document first."
+                )
+            return available
+        except KnowledgeBaseEmptyError:
+            raise
+        except Exception as e:
+            logging.warning("Global collection list failed (%s)", e)
+            return []
 
     async def _search_collection(
         self,
@@ -267,25 +338,104 @@ class Retriever:
                 )
             raise
 
-        # Fix 2: Batched embedding of all query variants in ONE single HTTP request (saves 1.5 - 2.5s)
+        # Fix 2: Query embedding cache + single batched native async embedding for missed variants
         variant_vectors = None
         if self.search_type != "mmr":
             try:
+                from business_assistant.cache import get_cached_query_embedding, set_cached_query_embedding
+            except Exception:
+                get_cached_query_embedding = None
+                set_cached_query_embedding = None
+
+            try:
                 t_emb0 = time.perf_counter()
-                variant_vectors = await self.vs.embedding_model.aembed_documents(query_variants)
+                emb_provider = self.vs.embedder.provider
+                emb_model_name = self.vs.active_specs["model"]
+                cached_vecs: List[Optional[List[float]]] = []
+                missed_indices: List[int] = []
+                missed_texts: List[str] = []
+
+                for idx, v_text in enumerate(query_variants):
+                    c_vec = get_cached_query_embedding(emb_provider, emb_model_name, v_text) if get_cached_query_embedding else None
+                    cached_vecs.append(c_vec)
+                    if c_vec is None:
+                        missed_indices.append(idx)
+                        missed_texts.append(v_text)
+
+                if missed_texts:
+                    new_vecs = await self.vs.embedding_model.aembed_documents(missed_texts)
+                    for idx, vec in zip(missed_indices, new_vecs):
+                        cached_vecs[idx] = vec
+                        if set_cached_query_embedding:
+                            set_cached_query_embedding(emb_provider, emb_model_name, query_variants[idx], vec)
+
+                if all(v is not None for v in cached_vecs):
+                    variant_vectors = cached_vecs  # type: ignore
                 emb_dur = (time.perf_counter() - t_emb0) * 1000.0
                 try:
                     from src.utils.perf import get_rag_perf
                     rp = get_rag_perf()
                     if rp:
-                        rp["emb_calls"] = 1
-                        rp["emb_batched"] = 1
+                        rp["emb_calls"] = 1 if missed_texts else 0
+                        rp["emb_batched"] = 1 if len(missed_texts) > 1 else 0
+                        rp["emb_provider"] = emb_provider
+                        rp["emb_model"] = emb_model_name
+                        rp["emb_cache_hit"] = 1 if not missed_texts else 0
                         rp["emb_ms"] = [round(emb_dur, 1)]
                 except Exception:
                     pass
             except Exception as emb_err:
                 logging.warning("Batched embedding failed, falling back to sequential: %s", emb_err)
                 variant_vectors = None
+
+        # Fast-path: single batched native AsyncQdrantClient.query_batch_points over HTTP/2
+        if self.search_type != "mmr" and self.vs.is_remote and variant_vectors and len(variant_vectors) == len(query_variants):
+            t_q0 = time.perf_counter()
+            try:
+                ac = self.vs._async_client()
+                batch_reqs = [
+                    rest.QueryRequest(query=vec, limit=self.fetch_k, with_payload=True)
+                    for vec in variant_vectors
+                ]
+                batch_responses = await ac.query_batch_points(collection_name=collection_name, requests=batch_reqs)
+                q_dur_ms = (time.perf_counter() - t_q0) * 1000.0
+                try:
+                    from src.utils.perf import record_rag_qdrant
+                    record_rag_qdrant(q_dur_ms)
+                except Exception:
+                    pass
+
+                docs: List[Tuple[Document, float]] = []
+                for resp in batch_responses:
+                    for point in (getattr(resp, "points", None) or []):
+                        payload = point.payload or {}
+                        text = payload.get("page_content", "")
+                        if not text:
+                            continue
+                        meta = dict(payload.get("metadata") or {})
+                        meta.setdefault("collection_name", collection_name)
+                        docs.append((Document(page_content=text, metadata=meta), self._normalize_similarity_score(point.score)))
+
+                meaningful_docs = [
+                    (doc, score) for doc, score in docs
+                    if len(doc.page_content.strip()) >= 25
+                ]
+                return meaningful_docs or docs
+            except CollectionEmbeddingMismatchError:
+                raise
+            except Exception as batch_err:
+                err_str = str(batch_err).lower()
+                if "vector dimension" in err_str or "dimension error" in err_str or "wrong input" in err_str or "dim:" in err_str:
+                    actual_dim = self.vs.get_collection_vector_dimension(collection_name) or (384 if self.vs.active_specs["dimension"] == 1536 else 1536)
+                    actual_model = "BAAI/bge-small-en-v1.5" if actual_dim == 384 else "text-embedding-3-small"
+                    raise CollectionEmbeddingMismatchError(
+                        collection_name=collection_name,
+                        expected_model=self.vs.active_specs["model"],
+                        actual_model=actual_model,
+                        expected_dim=self.vs.active_specs["dimension"],
+                        actual_dim=actual_dim,
+                    )
+                logging.warning("Native async query_batch_points note for %s (%s); falling back cleanly.", collection_name, batch_err)
 
         async def _search_one_variant(variant: str, vec: Optional[List[float]] = None) -> List[Tuple[Document, float]]:
             v_docs: List[Tuple[Document, float]] = []
@@ -397,7 +547,13 @@ class Retriever:
             return _qdrant_db_cache[collection_name]
 
         # Enforce dimension compatibility check before constructing vector store
+        t_dim0 = time.perf_counter()
         self.vs.verify_collection_compatibility(collection_name)
+        try:
+            from src.utils.perf import record_rag_dim_check
+            record_rag_dim_check((time.perf_counter() - t_dim0) * 1000.0)
+        except Exception:
+            pass
         client = self.vs._client()
         _qdrant_db_cache[collection_name] = QdrantVectorStore(
             client=client,
@@ -653,7 +809,9 @@ class Retriever:
                 total_chars += doc_len
 
             return selected
-        except (CollectionNotFoundError, KnowledgeBaseEmptyError, CollectionEmbeddingMismatchError, VectorStoreUnavailableError):
+        except (CollectionNotFoundError, KnowledgeBaseEmptyError, CollectionEmbeddingMismatchError):
             raise
-        except Exception as e:
-            raise CustomException(e, sys)
+        except (VectorStoreUnavailableError, Exception) as e:
+            logging.warning("⚡ get_full_context: Qdrant unavailable (%s), falling back to PostgreSQL attachment chunks", e)
+            fallback_docs = await self._fallback_retrieve_from_postgres("", target_collections or self.collection_names)
+            return [d for d, _, _ in fallback_docs]

@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import shutil
 import sys
 from datetime import datetime
@@ -11,8 +12,42 @@ os.makedirs(LOG_DIRECTORY, exist_ok=True)
 LOG_FILE_NAME = f"{datetime.now().strftime('%d_%m_%Y+%H_%M_%S')}.log"
 LOG_FILE_PATH = os.path.join(LOG_DIRECTORY, LOG_FILE_NAME)
 
-file_handler = logging.FileHandler(LOG_FILE_PATH, encoding="utf-8")
+# ─── Sensitive Data Redaction Filter ──────────────────────────────────────────
+SENSITIVE_PATTERNS = [
+    (re.compile(r"dk_live_[a-f0-9]{24,48}", re.IGNORECASE), "dk_live_***REDACTED***"),
+    (re.compile(r"Bearer\s+[A-Za-z0-9._-]+", re.IGNORECASE), "Bearer ***REDACTED***"),
+    (re.compile(r"(?i)(password|jwt_secret|secret_key)\s*[:=]\s*['\"][^'\"]+['\"]"), r"\1='***REDACTED***'"),
+]
+
+
+class SensitiveDataFilter(logging.Filter):
+    """Intercepts and masks tokens, passwords, and sensitive keys from log output."""
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.msg, str):
+            for pat, repl in SENSITIVE_PATTERNS:
+                record.msg = pat.sub(repl, record.msg)
+        if record.args and isinstance(record.args, tuple):
+            new_args = []
+            for a in record.args:
+                if isinstance(a, str):
+                    for pat, repl in SENSITIVE_PATTERNS:
+                        a = pat.sub(repl, a)
+                new_args.append(a)
+            record.args = tuple(new_args)
+        return True
+
+
+sensitive_filter = SensitiveDataFilter()
+
+from logging.handlers import RotatingFileHandler
+file_handler = RotatingFileHandler(
+    LOG_FILE_PATH,
+    maxBytes=5 * 1024 * 1024,
+    backupCount=2,
+    encoding="utf-8"
+)
 file_handler.setLevel(logging.INFO)
+file_handler.addFilter(sensitive_filter)
 file_formatter = logging.Formatter("[%(asctime)s] %(lineno)d %(name)s - %(levelname)s - %(message)s")
 file_handler.setFormatter(file_formatter)
 
@@ -20,6 +55,7 @@ file_handler.setFormatter(file_formatter)
 # do not pollute the terminal, while standard uvicorn request lines remain visible.
 console_handler = logging.StreamHandler(sys.stdout)
 console_handler.setLevel(logging.WARNING)
+console_handler.addFilter(sensitive_filter)
 console_handler.setFormatter(
     logging.Formatter("[%(asctime)s] [%(levelname)s] %(name)s: %(message)s")
 )

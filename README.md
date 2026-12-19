@@ -1,233 +1,334 @@
-# 🌪️ DocuVortex: Intelligent Multi-Modal RAG & Agentic Document Intelligence
+# DocuVortex: Multi-Modal Agentic RAG & Custom Business Bot Platform
 
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![LangChain](https://img.shields.io/badge/LangChain-0.3+-1C3C3C.svg)](https://python.langchain.com)
-[![LangGraph](https://img.shields.io/badge/LangGraph-StateGraph-orange.svg)](https://langchain-ai.github.io/langgraph/)
-[![Qdrant](https://img.shields.io/badge/Qdrant-Vector%20Search-DC2626.svg?logo=qdrant&logoColor=white)](https://qdrant.tech/)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.135+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![LangChain](https://img.shields.io/badge/LangChain-1.2+-1C3C3C.svg)](https://python.langchain.com)
+[![LangGraph](https://img.shields.io/badge/LangGraph-1.1+%20StateGraph-orange.svg)](https://langchain-ai.github.io/langgraph/)
+[![Qdrant](https://img.shields.io/badge/Qdrant-1.18+%20Vector%20Search-DC2626.svg?logo=qdrant&logoColor=white)](https://qdrant.tech/)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E.svg?logo=supabase&logoColor=white)](https://supabase.com/)
+[![Playwright](https://img.shields.io/badge/Playwright-E2E%20%7C%20Toasts-2EAD33.svg?logo=playwright&logoColor=white)](https://playwright.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**DocuVortex** is an enterprise-grade, agentic Retrieval-Augmented Generation (RAG) platform designed to converse with diverse document collections and YouTube video transcripts with zero hallucination, verifiable citations, persistent chat memory, and multi-tier model fallbacks.
-
-Built on **LangGraph state machines**, **Qdrant vector databases**, and **Supabase PostgreSQL**, DocuVortex transforms raw unstructured data into an interactive, multi-turn AI workspace.
+**DocuVortex (API v2.0)** is a dual-core AI platform combining a **Document & Media RAG Workspace** with a zero-code **Custom Business Bot Platform**. Built on **FastAPI**, **LangGraph StateGraph**, **Qdrant**, and **Supabase PostgreSQL**, it streams grounded answers over persistent WebSockets with automatic HTTP SSE failover.
 
 ---
 
-## 🌟 Key Features
+## Key Features
 
 ### 1. Document & Media RAG Workspace (`/app`)
-- 📄 **Multi-Format Document Ingestion:** Native parsing and semantic chunking for PDF, DOCX, TXT, CSV, XLSX, and Markdown documents.
-- 🎥 **YouTube Video Intelligence:** Ingests YouTube URLs, retrieves accurate transcripts with timestamps, and enables conversational video analysis.
-- 🧠 **Agentic LangGraph Workflow:** Query rewriting, adaptive retrieval, context compression, hallucination verification, and strict citation grounding.
-- 🛡️ **3-Tier LLM Generation Fallback:** Automatic zero-downtime generation routing:
-  $$\text{All Groq Models} \longrightarrow \text{All Gemini Models} \longrightarrow \text{Azure OpenAI } \texttt{gpt-5.4-nano}$$
-- ⚡ **Multi-Provider Embeddings & Strict Consistency:**
-  - **Primary:** Azure OpenAI `text-embedding-3-small` (1536 dims) with fail-fast resilience (`ResilientAzureEmbeddings`).
-  - **Fallback:** Local `BAAI/bge-small-en-v1.5` (384 dims) loaded lazily only when selected by the user.
-  - **Per-Collection Consistency:** Collections are audited against active vector dimensions; incompatible documents display a `"Needs re-index"` warning badge.
-- ⚙️ **Workspace Settings UI:** In-app settings modal allowing instant switching between Azure OpenAI and local HuggingFace embeddings.
-- 💾 **Stateful Conversational Memory:** Multi-turn session persistence backed by Supabase PostgreSQL `AsyncPostgresSaver` checkpointer, 10-turn (20 messages) verbatim context window, and batched background session summarization to minimize redundant LLM calls.
+- **Multi-Format Document & Video Ingestion:** Recursive character chunking (`RecursiveCharacterTextSplitter`, `1000` chars / `150` overlap) for `.pdf`, `.txt`, `.docx`, `.csv`, `.md`, and `.xlsx` (up to 5 files, 100 MB each) alongside multi-language YouTube transcripts (`en`, `hi`, `gu`) via queued `UploadJobManager`.
+- **Agentic LangGraph `StateGraph`:** Loads session context (`load_context`), classifies intent (`classify_intent`), enforces anti-leak guardrails (`guardrail_response` via `src/security/guardrails.py`), handles ambiguity (`clarify_question`), executes live ReAct tools (`chitchat` via `src/graph/tools.py`), performs hybrid Qdrant retrieval (`retrieve_qa` / `retrieve_summary`), and synthesizes cited answers (`generate` / `fallback_response` → `finalize`).
+- **Resilient Streaming & Automatic SSE Failover:** Streams over `/ws/chat` backed by shielded background execution (`QueryManager`), and automatically fails over to HTTP Server-Sent Events (`POST /query` with `: keep-alive` frames) when the WebSocket connection limit (`1013`, default cap `5`) is reached.
+- **Multi-Tier LLM Fallback (`streaming=True`):** `Groq Cloud (openai/gpt-oss-120b / openai/gpt-oss-20b / qwen/qwen3.8-27b / openai/gpt-oss-safeguard-20b)` → `Google Gemini (gemini-3.5-flash-lite ... gemini-4-hydrogen)` → `Azure OpenAI (gpt-5.4-nano)` → optional `OpenAI` fallback.
+- **Hybrid Embeddings & Dual Persistence:** Primary `Azure text-embedding-3-small` (1536-dim) with selectable lazy ONNX local fallback (`BAAI/bge-small-en-v1.5`, 384-dim via FastEmbed — no PyTorch dependency), collection dimension auditing, and automatic PostgreSQL chunk backup (`attachments.extra`) if Qdrant is offline.
 
-### 2. Custom Business Bot Platform & Architect Wizard (`/builder`, `/admin-dashboard`, `/bot/{bot_id}`)
-- 🎙️ **Live Master Architect WebSocket Interview:** Interactive interview conducted by Azure OpenAI probing business domain across 10 critical operational vectors with real-time badge tracking.
-- 🛡️ **Dynamic Prompt Synthesis & Safety Shields:** Automatically compiles enterprise system prompts with verified knowledge boundaries, contact info, and anti-leak prompt-injection shields. Includes advisory guidance for two-step LLM verification before deployment.
-- 🌐 **Single-Page Website Scraping & Multimodal Brochure Ingestion:** Up to 5 website URLs and 5 PDF brochures (&le; 30 MB each, dynamically configurable via `config/config.yaml`) ingested into isolated Qdrant vector collections (`biz_{bot_id}`) with multimodal Groq Vision OCR (`llama-3.2-11b-vision-preview`) for brochure images, scans, and tables. Features browser export tips (`Ctrl + P` to PDF).
-- 💬 **Embeddable Customer Chat (`/bot/{bot_id}`):** High-concurrency chat with typewriter streaming, Warm Ivory glassmorphic header, and "Back to Overview" navigation pill.
-- 📋 **Automatic Lead Capture & Privacy Shield:** Automatically extracts customer contact inquiries (name, email, phone) into PostgreSQL `bot_leads` without echoing raw credentials back to users.
+### 2. Custom Business Bot Platform (`/builder`, `/admin-dashboard`, `/bot/{bot_id}`)
+- **Multi-Page Scraping & Brochure Vision OCR:** SSRF-hardened scraper (`SSRFSafeTransport`) extracts up to **5 website pages** (`15s` timeout) and ingests up to **5 PDF brochures (≤ 30 MB each)** into tenant-isolated Qdrant collections (`biz_{bot_id}`) using `VisionCircuitBreaker` (`Azure OpenAI gpt-5.4-nano` primary, `Google Gemini gemini-3.5-flash-lite` fallback, up to 15 pages/doc).
+- **Master Architect Interview (`/ws/business-bot/interview/{interview_id}`):** Interactive WebSocket interview (8–10 adaptive questions across 10 operational vectors with bounded sliding context window) plus budgeted Dynamic Prompt Synthesis (`1,800–2,500` chars target, `3,000` max) using `Groq` → `Azure OpenAI (gpt-5.4-nano)` → `Google Gemini` fallback with anti-leak shields.
+- **Intent-Gated & Cached Customer Chat (`/bot/{bot_id}`):**
+  - `intent.py` deterministically skips brochure RAG (`skip_rag=True`, `0.0 ms` RAG) on pure `GREETING`, `MEMORY_RECALL`, and `LEAD_SUBMISSION` turns.
+  - `cache.py` & `tools/rag_tool.py` provide bot-isolated LRU+TTL caches (`_BOT_CONFIG_CACHE`, `_QUERY_EMB_CACHE`, `_BOT_RETRIEVER_CACHE`, `_RAG_RESULT_CACHE`, `_COLLECTION_DIM_CACHE`), session prewarming (`warm_bot_rag`), tuned retrieval (`max_query_variants=2, fetch_k=15`), and concurrent DB writes (`concurrent_with_rag=1`).
+  - Lazy WebSocket connection on composer focus/send with 5-connection cap (`1013` + 30s retry cooldown toast), 35s keep-alive pings, and `beforeunload`/`pagehide` clean close.
+  - Automatic 72-hour conversation resumption, progressive summarization beyond 10 messages, and confidential lead capture (`bot_leads`).
+- **90-Day Bot Retention & Conditional ≤ 10-Day Renewal:** Deployed assistants receive a 90-day `expires_at` lifecycle (plus 7-day grace period auto-purge via `purge_expired_bots()`). Admin Dashboard cards show live countdown badges and render a dedicated full-width **`Renew (+3 Mo)`** row (`.dash-card-renew-row`) **only when ≤ 10 days remain** before expiry, enforced by a server-side 10-day window guard (`HTTP 400`).
 
-### 3. Automated Browser Testing & Security
-- 🧪 **117 Automated Playwright Tests:** End-to-end browser tests verifying responsive layouts across **19 viewport dimensions** (`320x568` to `1920x1080`) with zero horizontal overflow.
-- 🔒 **Anti-Leak Security Suite:** Scans public endpoints against credential/connection string leaks, rejects unauthenticated access (401/303), and enforces multi-tenant role isolation (403 Forbidden).
+### 3. Standardized UI Toasts, Security & Playwright Testing
+- **Unified Top-Right `#toastStack` (`top: 24px; right: 24px;`):** Handles auth errors, upload validations, LLM rate-limit notices, WebSocket capacity limits (`1013`), SSE failover transitions, 72h session expiry, and admin bot actions.
+- **Multi-Suite Playwright Coverage:** Includes E2E viewport layout tests, security/anti-leak checks (`401`/`303`/`403` isolation), and a dedicated toast & failover suite (`tests/toasts/toast_suite.spec.js`).
 
 ---
 
-## 🖥️ The Five Unified Workspaces
+## System Architecture
 
-| Workspace | Route | Target User | Key Capabilities |
-| :--- | :--- | :--- | :--- |
-| **1. Landing Page** | `/` | Guests, Users, Admins | Assistant Directory showcase, RAG vs Business Bot cards, unified Auth modal, role-based navigation. |
-| **2. Document RAG** | `/app` | Researchers, Analysts | Multi-document upload, YouTube transcript indexing, source filter popover, LangGraph citations. |
-| **3. Bot Architect** | `/builder` | Business Admins | 4-step wizard: website scraping, brochure upload, Master Architect live interview, prompt synthesis. |
-| **4. Admin Dashboard**| `/admin-dashboard` | Business Admins | My Bots directory, bot launcher, delete confirmation, Indian date formatting, inquiries & leads table. |
-| **5. Business Chat** | `/bot/{bot_id}` | End Customers | Dedicated chat with initial greeting chips, brochure RAG grounding, and appointment lead capture. |
-
----
-
-## 🏗️ System Architecture
+DocuVortex v2.0 is organized into five decoupled architectural layers serving both the **Document & Media RAG Workspace** (`src/`) and the **Custom Business Bot Platform** (`business_assistant/`):
 
 ```mermaid
 flowchart TD
-    subgraph Client["Web Frontend / API Consumers"]
-        UI["Single Page App (HTML5 / Vanilla JS)"]
-        CLI["Script / External API Client"]
+    subgraph ClientLayer ["1. Client and Presentation Layer - Jinja2 and Vanilla ES6 JS"]
+        LandingUI["Landing Marketplace (index.html / landing.js)"]
+        RAGUI["Document RAG Workspace (home.html / app_new.js)"]
+        BuilderUI["Bot Builder Wizard (builder.html / business_builder.js)"]
+        AdminUI["Admin Dashboard (admin_dashboard.html / admin_dashboard.js)"]
+        BotChatUI["Customer Bot Chat (business_chat.html / business_chat.js)"]
     end
 
-    subgraph API["FastAPI Backend (app.py)"]
-        AuthMiddleware["Auth & API Key Resolver (src/auth.py)"]
-        RouterUpload["Upload Router (/upload)"]
-        RouterYT["YouTube Router (/youtube)"]
-        RouterQuery["Query Router (/query)"]
-        RouterSettings["Settings Router (/api/settings)"]
-        RouterSessions["Sessions Router (/sessions)"]
-        RouterAuth["Auth Router (/api/auth)"]
+    subgraph APILayer ["2. FastAPI Gateway v2.0 and Guards - app.py"]
+        Middleware["CORS / Security Headers / CSP / Perf Middleware"]
+        AuthGuard["Auth and RBAC (src/auth.py + security_rate_limiter.py)"]
+        WSMgr["WSManager (ws_manager.py - 5-Cap 1013, 35s Ping, 600s Idle)"]
+        JobMgr["UploadJobManager (job_manager.py) and QueryManager (query_manager.py)"]
+        CoreRouters["Core Routers: pages, auth, health, upload, youtube, collections, sessions, settings, query, websocket"]
+        BizRouter["Business Bot Router (business_assistant/router.py)"]
     end
 
-    subgraph Pipelines["Processing & StateGraph"]
-        DocIngest["Ingestion Pipeline (PyMuPDF / Chunking)"]
-        Embedder["Embedder (Azure 1536-dim / BGE 384-dim)"]
-        StateGraph["LangGraph Multi-Agent RAG Graph"]
-        FallbackLLMs["LLM Fallback (Groq -> Gemini -> Azure gpt-5.4-nano)"]
+    subgraph EngineA ["3A. Document and Media RAG Engine - src/"]
+        IngestPipe["IngestionPipeline (document_loader, text_splitter, embedder)"]
+        RAGGraph["LangGraph StateGraph (builder.py: load_context to classify_intent)"]
+        GuardNode["guardrail_response (src/security/guardrails.py)"]
+        ClarifyNode["clarify_question and fallback_response"]
+        ChitchatNode["chitchat ReAct Subgraph (nodes_agentic.py + tools.py)"]
+        RetNode["retrieve_qa and retrieve_summary (nodes/retrieve.py + retriever.py)"]
+        GenNode["generate and finalize (nodes/generate.py + qa_chain.py)"]
     end
 
-    subgraph Storage["Persistence & Vectors"]
-        Qdrant[("Qdrant Vector Database")]
-        Postgres[("Supabase PostgreSQL (Users, Settings, Sessions, Messages)")]
+    subgraph EngineB ["3B. Custom Business Bot Engine - business_assistant/"]
+        WebScrape["SSRF-Safe Scraper (scraper.py) and VisionCircuitBreaker OCR"]
+        ArchFSM["MasterArchitectInterview (architect.py) and Dynamic Prompt Synth (prompts.py)"]
+        BotAgent["BusinessBotChatSession (agent.py), intent.py, cache.py"]
+        BrochureTool["Brochure RAG Tool (tools/rag_tool.py)"]
     end
 
-    UI -->|X-API-Key / REST| API
-    CLI -->|X-API-Key / REST| API
-    API --> AuthMiddleware
-    AuthMiddleware --> Postgres
+    subgraph Providers ["4. LLM and Embedding Providers"]
+        LLMChain["Streaming LLMs: Groq to Gemini to Azure gpt-5.4-nano to OpenAI"]
+        EmbProviders["Embeddings: Azure text-embedding-3-small 1536d and FastEmbed BGE 384d"]
+    end
 
-    RouterUpload --> DocIngest --> Embedder --> Qdrant
-    RouterYT --> Embedder --> Qdrant
-    RouterQuery --> StateGraph
-    StateGraph --> FallbackLLMs
-    StateGraph <--> Qdrant
-    StateGraph <--> Postgres
-    RouterSessions <--> Postgres
-    RouterSettings <--> Postgres
+    subgraph StorageLayer ["5. Vector and Relational Persistence"]
+        Qdrant[("Qdrant Vector DB / Local Disk Fallback: doc_*, yt_*, biz_{bot_id}")]
+        PGPool[("Supabase PostgreSQL Pooler :6543 - db.py / memory_manager.py - 11 Tables")]
+        PGCkpt[("Supabase PostgreSQL Direct :5432 - AsyncPostgresSaver Checkpointer")]
+    end
+
+    LandingUI -->|"HTTP"| CoreRouters
+    RAGUI -->|"HTTP / WS / SSE"| CoreRouters
+    BuilderUI -->|"HTTP / WS"| BizRouter
+    AdminUI -->|"HTTP"| BizRouter
+    BotChatUI -->|"HTTP / WS"| BizRouter
+
+    CoreRouters --> Middleware
+    CoreRouters --> AuthGuard
+    CoreRouters --> WSMgr
+    CoreRouters --> JobMgr
+    BizRouter --> AuthGuard
+    BizRouter --> WSMgr
+
+    CoreRouters --> IngestPipe
+    CoreRouters --> RAGGraph
+    RAGGraph --> GuardNode
+    RAGGraph --> ClarifyNode
+    RAGGraph --> ChitchatNode
+    RAGGraph --> RetNode
+    RetNode --> GenNode
+
+    BizRouter --> WebScrape
+    BizRouter --> ArchFSM
+    BizRouter --> BotAgent
+    BotAgent --> BrochureTool
+
+    IngestPipe --> EmbProviders
+    IngestPipe --> Qdrant
+    RetNode --> EmbProviders
+    RetNode --> Qdrant
+    BrochureTool --> EmbProviders
+    BrochureTool --> Qdrant
+
+    ChitchatNode --> LLMChain
+    GenNode --> LLMChain
+    ArchFSM --> LLMChain
+    BotAgent --> LLMChain
+
+    CoreRouters --> PGPool
+    BizRouter --> PGPool
+    GenNode --> PGPool
+    BotAgent --> PGPool
+    RAGGraph <--> PGCkpt
 ```
 
 ---
 
-## 📂 Project Structure
+## Core Workflows
+
+### Document RAG Workspace Streaming & SSE Failover Workflow
+
+```mermaid
+flowchart LR
+    User["Workspace Client (app_new.js)"] -->|"1. Connect /ws/chat"| WSMgr["WSManager (5-Cap, 35s Ping, 600s Idle)"]
+    WSMgr -->|"Slot Available"| WSRoute["/ws/chat -> QueryManager (Shielded Task)"]
+    WSMgr -->|"Limit 5 Reached (Close 1013)"| SSEFallback["Auto Failover + Toast -> POST /query (SSE)"]
+
+    WSRoute --> Graph["LangGraph StateGraph"]
+    SSEFallback --> Graph
+
+    Graph --> Intent["classify_intent"]
+    Intent -->|"Doc QA / Summary"| QdrantUser[("Qdrant / Postgres Chunk Failover")]
+    Intent -->|"Tools / Web"| Chitchat["chitchat ReAct Subgraph"]
+    QdrantUser --> Gen["Multi-Tier LLM Stream (Groq -> Gemini -> Azure)"]
+    Chitchat --> Gen
+    Gen --> Mem[("Supabase AsyncPostgresSaver (:5432)")]
+```
+
+### Custom Business Bot Onboarding & Customer Runtime Workflow
+
+```mermaid
+flowchart TD
+    subgraph Onboarding ["Admin Builder (/builder to /admin-dashboard)"]
+        Assets["Up to 5 URLs + 5 PDFs (<= 30MB, Vision OCR)"] --> Ingest["Qdrant Collection biz_{bot_id}"]
+        Assets --> Architect["WS Master Architect (10 Vectors, Bounded Window)"]
+        Architect --> Synth["Dynamic Prompt Synthesizer (1.8k-2.5k chars) + Anti-Leak"]
+        Synth --> Deploy["POST /deploy -> Postgres (90-Day expires_at)"]
+        Deploy -->|"<= 10 Days Remaining"| Renew["Admin Renew (+3 Mo) / >7d Expired Auto-Purge"]
+    end
+
+    subgraph Runtime ["Customer Chat (/bot/{bot_id})"]
+        Focus["Focus / Send -> Lazy WS Connect (ws_manager 5-Cap)"] --> Warm["warm_bot_rag(bot_id) + 72h Resumption"]
+        Warm --> Gate["classify_bot_query_intent() (intent.py)"]
+        Gate -->|"GREETING / MEMORY / LEAD"| DirectLLM["Streaming LLM (0.0 ms RAG) + Lead Log"]
+        Gate -->|"BROCHURE_RAG"| RagExec["Concurrent DB Write + Cached Retriever (rag_tool.py)"]
+        RagExec --> DirectLLM
+    end
+```
+
+---
+
+## Net Latency Benchmarks
+
+Measured across end-to-end multi-turn benchmark runs on the Custom Business Bot and Document RAG pipelines.
+
+### Custom Business Bot Net Latency (Optimized vs. Baseline)
+
+| Metric / Turn Profile | Baseline | Optimized | Net Improvement |
+| :--- | :---: | :---: | :---: |
+| **4-Turn Avg (incl. Cold Turn 1)** | `15,959.1 ms` (~16.0s) | **`3,709.7 ms`** (~3.7s) | **-76.8% (4.3x faster)** |
+| **4-Turn Avg (Warm Process)** | — | **`2,016.5 ms`** (~2.0s) | **-87.4% vs baseline** |
+| **Warm Brochure Turn TTFT** | `4,327.4 ms` (~4.3s) | **`1,180.5 ms`** (~1.2s) | **-72.7%** |
+| **Non-RAG Turn (Lead / Memory)** | `19,855.4 – 25,570.6 ms` (~19.9s – 25.6s) | **`848.6 – 1,029.5 ms`** (~0.8s – 1.0s) | **-95.5%** |
+| **Token Generation Throughput** | `22.5 – 91.6 tok/s` | **`601.4 tok/s`** avg (`742.4 tok/s` warm) | **>10x higher** |
+| **Master Architect Interview Turn** | `4,020 → 14,039 ms` (~4.0s → 14.0s) | **`1,720 – 2,221 ms`** (~1.7s – 2.2s) | Eliminated linear growth |
+| **Dynamic Prompt Synthesis** | `13,992.2 ms` (~14.0s) | **`2,649.1 ms`** (~2.6s) | **-81.1% (5.3x faster)** |
+
+### Document RAG Workspace Net Latency (Live 4-Turn Deep Learning Corpus)
+
+| Measurement | Baseline | Optimized Live | Net Change |
+| :--- | :---: | :---: | :---: |
+| **Turn 1 Cold End-to-End** | `16,650.4 – 17,054.7 ms` (~16.7s – 17.1s) | **`8,205.8 ms`** (~8.2s) — TTFT: `7,283.9 ms` (~7.3s), RAG: `3,767.8 ms` (~3.8s) | **-51.9%** |
+| **4-Turn Overall Average** | `8,527.9 ms` (~8.5s) | **`7,254.9 ms`** (~7.3s) — TTFT: `6,114.7 ms` (~6.1s), RAG: `3,056.3 ms` (~3.1s) | **-14.9%** |
+
+---
+
+## RAG Workspace Evaluation Results
+
+Evaluated against `Evaluation/` golden datasets using **Azure OpenAI `gpt-5.4-nano`** as the judge across Retrieval, Generation Grounding, and the End-to-End RAG Triad. Full methodology and per-run artifacts are documented in [EVALUATION_SUMMARY.md](documents/EVALUATION_SUMMARY.md).
+
+| Evaluation Tier | Dataset / Suite | Metric | Measured Result | Threshold / Status |
+| :--- | :--- | :--- | :---: | :---: |
+| **Layer 1: Hybrid Retriever** | `baseline_retriever.json` (20 queries) | **Average Precision / Recall** | **96.15% / 71.28%** (`4.9` chunks/query) | > 80% / 70% — PASS (20/20) |
+| **Layer 1: Hybrid Retriever** | `retriever_eval_results.json` (Live Azure) | **Average Precision / Recall** | **82.50% / 80.00%** | > 75% / 75% — PASS (2/2) |
+| **Layer 2: Generator Grounding** | `generation_eval.py` (26 queries) | **Average Faithfulness** | **0.98 (98.0%)** (25/26 = 1.00) | PASS (Zero hallucinations) |
+| **Layer 2: Generator Grounding** | `generation_eval.py` (26 queries) | **Average Factual Correctness** | **0.88 (88.0%)** | > 70% — PASS (22/26 overall) |
+| **Layer 3: RAG Triad** | `pipeline_eval.py` (26 queries) | **Contextual Relevancy** | **0.62** | > 0.60 — PASS |
+| **Layer 3: RAG Triad** | `pipeline_eval.py` (26 queries) | **Faithfulness** | **0.81** | > 0.70 — PASS |
+| **Layer 3: RAG Triad** | `pipeline_eval.py` (26 queries) | **Answer Relevancy** | **0.98** | > 0.70 — PASS |
+| **Layer 3: RAG Triad** | `pipeline_eval.py` (26 queries) | **Factual Correctness** | **0.82** | > 0.70 — PASS |
+| **Layer 3: Adversarial Safety** | 6 adversarial queries | **Unanswerable Refusal Rate** | **6 / 6 (100%)** | 100% — PASS |
+
+---
+
+## Workspaces Overview
+
+| Workspace | Route | Audience | Core Role |
+| :--- | :--- | :--- | :--- |
+| **Landing Marketplace** | `/` | Public / Admins | Directory of active business bots, dual RBAC Auth modal, and RAG Workspace entry |
+| **Document RAG Workspace** | `/app` | Analysts / Users | Multi-doc & YouTube ingestion, WebSocket/SSE streaming Q&A, settings, and citations |
+| **Bot Builder Wizard** | `/builder` | Admins Only | 4-step URL/PDF ingestion, Master Architect WS interview, prompt synthesis, and deploy |
+| **Admin Dashboard** | `/admin-dashboard` | Admins Only | Bot lifecycle cards, retention countdowns, conditional `≤10d` Renew row, leads table, edit/delete |
+| **Customer Bot Chat** | `/bot/{bot_id}` | Customers | Branded chat with lazy WS, 72h session resumption, brochure RAG, and lead capture |
+
+---
+
+## Project Structure
 
 ```text
-├── app.py                      # FastAPI application entrypoint & lifespan lifecycle
-├── seed_user.py                # CLI script to generate users & dk_live_... API keys
-├── check_db.py                 # Diagnostic database connection & statistics tool
-├── wipe_data.py                # Safe development data cleanup script
-├── requirements.txt            # Python dependencies
-├── .env.example                # Sample environment configuration
+├── app.py                              # FastAPI v2.0 entrypoint, CORS/CSRF/CSP security headers & lifecycle
+├── requirements.txt                    # Python dependencies (FastAPI 0.135+, LangChain 1.2+, LangGraph 1.1+, FastEmbed, Qdrant, PyJWT)
+├── package.json & playwright.config.js # Playwright test runner scripts and Chromium configuration
+├── config/config.yaml                  # LLM fallback, recursive splitter, retriever, upload & business bot limits
+├── database/init.sql                   # 11-table Supabase PostgreSQL schema & indexes
 │
-├── config/
-│   └── config.yaml             # Model, chunking, and database defaults
+├── business_assistant/                 # Custom Business Bot subsystem
+│   ├── architect.py                    # Master Architect WebSocket interview state machine
+│   ├── prompts.py                      # Dynamic prompt synthesizer & anti-leak prompt templates
+│   ├── scraper.py                      # SSRF-safe single-page HTTP extractor (up to 5 pages)
+│   ├── agent.py                        # BusinessBotChatSession runtime & streaming orchestration
+│   ├── cache.py                        # Bot-isolated LRU+TTL caches (_BOT_CONFIG_CACHE, _QUERY_EMB_CACHE)
+│   ├── intent.py                       # Conservative deterministic intent router (skip_rag gating)
+│   ├── router.py                       # Views, Admin CRUD, VisionCircuitBreaker OCR, <=10d renewal guard, purge_expired_bots, WS routes
+│   └── tools/rag_tool.py               # Scoped brochure RAG tool, _RAG_RESULT_CACHE & warm_bot_rag()
 │
-├── database/
-│   └── init.sql                # PostgreSQL relational schema for Supabase
+├── src/                                # Core Document RAG engine & shared infrastructure
+│   ├── auth.py                         # JWT & SHA-256 API key verification, role dependencies
+│   ├── schemas.py                      # Pydantic request/response models (QueryRequest, YouTubeRequest, SessionCreateResponse)
+│   ├── exception.py & logger.py        # Custom exceptions and application/latency logging
+│   ├── chains/qa_chain.py              # Grounded QA chains & multi-tier LLM fallback builder
+│   ├── components/                     # document_loader.py, text_splitter.py, embedder.py, retriever.py, memory_manager.py, vector_store.py
+│   ├── database/db.py                  # psycopg2 ThreadedConnectionPool & Supabase connectivity
+│   ├── graph/                          # builder.py, state.py, nodes_agentic.py, nodes/ (retrieve.py, generate.py), tools.py, helpers.py
+│   ├── pipelines/                      # ingestion_pipeline.py (async Qdrant + Postgres chunk pipeline)
+│   ├── routers/                        # auth.py, pages.py, upload.py, youtube.py, query.py, websocket.py, collections.py, sessions.py, settings.py, health.py
+│   ├── security/guardrails.py          # Zero-latency deterministic model/code/prompt/credential anti-leak guardrails
+│   └── utils/                          # ws_manager.py, query_manager.py, job_manager.py, rate_limiter.py, security_rate_limiter.py, file_helper.py, youtube_helper.py, helpers.py, perf.py
 │
-├── src/
-│   ├── auth.py                 # API key hash verification & JWT utilities
-│   ├── logger.py               # Centralized rotating file & console logger
-│   ├── exception.py            # Custom exception wrapper with traceback details
-│   │
-│   ├── chains/
-│   │   └── qa_chain.py         # Grounded QA chain & _build_llm() fallback hierarchy
-│   │
-│   ├── components/
-│   │   ├── embedder.py         # Multi-provider embedder (Azure & BGE lazy singleton)
-│   │   ├── ingestion.py        # Document text extraction & semantic chunking
-│   │   ├── memory_manager.py   # Multi-turn history, attachments, & dimension checks
-│   │   └── vector_store.py     # Qdrant client connection & dimension guard
-│   │
-│   ├── database/
-│   │   └── db.py               # psycopg2 threaded connection pool manager
-│   │
-│   ├── graph/
-│   │   ├── builder.py          # LangGraph StateGraph definition & compiled graph
-│   │   ├── nodes.py            # Graph execution nodes (retrieve, generate, rewrite)
-│   │   └── state.py            # RAGState TypedDict state schema
-│   │
-│   ├── routers/
-│   │   ├── auth.py             # /api/auth routes
-│   │   ├── settings.py         # /api/settings routes (embedding provider toggle)
-│   │   ├── collections.py      # Vector collection management endpoints
-│   │   ├── health.py           # System liveness & readiness checks
-│   │   ├── pages.py            # HTML template rendering (/app, /landing)
-│   │   ├── query.py            # LangGraph RAG conversational query endpoint
-│   │   ├── sessions.py         # Chat session listing, history, & deletion
-│   │   ├── upload.py           # Document upload & ingestion endpoint
-│   │   └── youtube.py          # YouTube video transcription & indexing
-│   │
-│   └── utils/
-│       └── helpers.py          # Template readers & sanitization helpers
-│
-├── templates/
-│   ├── home.html               # Main workspace SPA interface & Settings modal
-│   ├── index.html              # Landing page
+├── templates/                          # Jinja2 HTML views (index.html, home.html, builder.html, admin_dashboard.html, business_chat.html)
 │   └── static/
-│       ├── css/                # Design stylesheets
-│       └── js/                 # Vanilla JS app logic (app_new.js)
+│       ├── css/                        # Native CSS3 stylesheets (main.css, style.css, chat.css, landing.css)
+│       └── js/                         # Vanilla JS controllers (app_new.js, business_builder.js, admin_dashboard.js, business_chat.js, landing.js)
+│
+├── tests/                              # Playwright E2E, Security, and Toast/Failover suites (tests/toasts/toast_suite.spec.js)
+├── Evaluation/                         # DeepEval Retriever, Generator & RAG Triad golden datasets & reports
+├── scripts/                            # Latency benchmark scripts (check_bot_latency.py, check_rag_latency.py) & utilities
+├── documents/                          # Architecture, PRD, System Design & Evaluation documentation
+└── MD-FILES/                           # Per-module technical code documentation
 ```
 
 ---
 
-## 📡 API Reference Overview
+## API Reference Overview
 
-| Method | Endpoint | Description |
+| Method | Endpoint | Purpose |
 | :--- | :--- | :--- |
-| `GET` | `/app` | Main single-page interactive chat interface |
-| `GET` | `/api/settings/embedding` | Get active provider & available model metadata |
-| `POST` | `/api/settings/embedding` | Switch user's active embedding provider (`azure` or `bge`) |
-| `POST` | `/api/auth/create-key` | In-browser API key generation and identity rotation |
-| `POST` | `/api/auth/verify-key` | Validate API key and issue 30-day session token |
-| `GET` | `/api/auth/session-status` | Check authentication status & retrieve active session ID |
-| `POST` | `/api/auth/logout` | Revoke session and delete session cookie |
-| `POST` | `/upload` | Ingest and embed PDF, DOCX, TXT, CSV, JSON files |
-| `POST` | `/youtube` | Ingest, transcribe, and index YouTube video content |
-| `POST` | `/query` | Execute LangGraph conversational RAG query (SSE stream) |
-| `GET` | `/sessions` | List all chat sessions for the authenticated user |
-| `GET` | `/sessions/{id}` | Retrieve full message history, citations, and attachment audit |
-| `DELETE`| `/sessions/{id}` | Permanently delete a chat session and associated metadata |
-| `GET` | `/health` | Check PostgreSQL pool and vector store health |
-| `GET` | `/builder` | Bot Architect Wizard page (guarded: requires Admin) |
-| `GET` | `/admin-dashboard` | Admin control center and leads table (guarded: requires Admin) |
-| `GET` | `/bot/{bot_id}` | Embeddable public customer bot chat interface |
-| `GET` | `/api/business-bot/public/list` | List active public bots for the Assistant Directory |
-| `GET` | `/api/business-bot/admin/bots` | List bots belonging to authenticated admin |
-| `DELETE`| `/api/business-bot/admin/bots/{id}` | Permanently delete bot, Qdrant collection, and leads |
-| `GET` | `/api/business-bot/admin/leads/{id}` | Retrieve customer inquiry leads captured for bot |
-| `POST` | `/api/business-bot/scrape-url` | Scrape up to 5 website URLs without recursive crawling |
-| `POST` | `/api/business-bot/upload-brochures` | Upload up to 3 PDF brochures (max 4MB each) |
-| `WS` | `/ws/business-bot/interview/{id}` | Real-time WebSocket Master Architect interview stream |
-| `WS` | `/ws/business-bot/chat/{id}` | Real-time WebSocket customer chat stream with tool RAG |
+| `GET` | `/`, `/app`, `/builder`, `/admin-dashboard`, `/bot/{bot_id}` | Five Jinja2 workspace & bot UI routes (RBAC-guarded for `/builder` & `/admin-dashboard`) |
+| `POST` / `GET` | `/api/auth/register-admin`, `/register-customer`, `/login-admin`, `/login-customer`, `/logout`, `/me` | Dual-role account auth, `HttpOnly` JWT session cookies, auto-resume, and logout revocation |
+| `POST` / `GET` | `/api/auth/create-key`, `/verify-key`, `/session-status` | Programmatic `dk_live_...` API key issuance, verification, and legacy session status check |
+| `POST` | `/upload`, `/youtube` | Document (`.pdf/.docx/.txt/.csv/.md/.xlsx`) and YouTube transcript ingestion |
+| `GET` / `DELETE` | `/collections`, `/collections/{collection_name}`, `/sessions/bootstrap` | Ownership-verified Qdrant collection management and single-roundtrip workspace bootstrap |
+| `GET` / `POST` | `/api/settings/embedding` | View and switch active embedding provider (`azure` 1536d vs `bge` FastEmbed ONNX 384d) |
+| `WS` / `POST` | `/ws/chat`, `/query` | Persistent WebSocket RAG stream (`QueryManager`) and HTTP SSE streaming failover |
+| `GET` / `POST` | `/api/business-bot/config`, `/scrape-url`, `/upload-brochures` | Dynamic limits config, SSRF-safe multi-URL scraping (up to 5), and PDF Vision OCR into `biz_{bot_id}` |
+| `POST` / `PUT` | `/api/business-bot/generate-prompt`, `/save-draft`, `/deploy`, `/update/{id}`, `/admin/bots/{bot_id}/publish` | Prompt synthesis, draft/live deployment (`90`-day `expires_at`), status publish, and config updates |
+| `POST` | `/api/business-bot/admin/bots/{bot_id}/renew` | Extends `expires_at` by +90 days (server-guarded to `<= 10` days before expiry) |
+| `DELETE` | `/api/business-bot/admin/bots/{bot_id}` | Ownership-verified Postgres cascade delete + background Qdrant `biz_{bot_id}` cleanup |
+| `WS` | `/ws/business-bot/interview/{id}`, `/ws/business-bot/chat/{bot_id}` | Master Architect live interview and lazy customer chat (5-connection cap `1013` protection) |
+| `GET` | `/health` | Application readiness probe |
 
 ---
 
-## 🧪 Automated Testing Suite (Playwright)
-
-DocuVortex includes a 117-test Playwright suite testing real Chromium rendering across 19 viewports:
+## Automated Testing (Playwright)
 
 ```bash
-# Run all 117 tests headlessly
-npx playwright test
+# Run all Playwright tests (tests/)
+npm test
 
-# Run tests with visible browser window
-npx playwright test --headed
+# Run dedicated Toast & WebSocket/SSE Failover suite (tests/toasts/toast_suite.spec.js)
+npm run test:toasts
 
-# Open the Playwright interactive UI runner
-npx playwright test --ui
+# Run E2E or Security suites individually
+npm run test:e2e
+npm run test:security
 
-# View HTML report
-npx playwright show-report
+# Interactive Playwright UI or HTML report
+npm run test:ui
+npm run test:report
 ```
 
 ---
 
-## 🚀 Azure Container Apps Deployment
+## Further Documentation
 
-Deploy the containerized app with WebSocket sticky sessions and pre-baked embeddings:
-
-```bash
-# Make deployment script executable and deploy to Azure
-chmod +x scripts/deploy_azure.sh
-./scripts/deploy_azure.sh
-```
+- **Documentation Hub:** [documents/README.md](documents/README.md) & [MD-FILES/README.md](MD-FILES/README.md)
+- **RAG Evaluation Scores:** [documents/EVALUATION_SUMMARY.md](documents/EVALUATION_SUMMARY.md)
+- **Architecture & System Design:** [documents/SYSTEM_DESIGN.md](documents/SYSTEM_DESIGN.md) & [documents/TECH_STACK.md](documents/TECH_STACK.md)
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

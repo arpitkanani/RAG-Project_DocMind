@@ -159,6 +159,38 @@ document.addEventListener("DOMContentLoaded", () => {
         ? `<span class="dash-status-pill draft" title="Draft: Not listed on public landing page marketplace">Draft</span>`
         : `<span class="dash-status-pill active" title="Live: Listed on public landing page marketplace">● Live</span>`;
 
+      // 90-day retention calculation
+      let daysRemaining = 90;
+      if (bot.expires_at) {
+        const expiresDate = new Date(bot.expires_at);
+        const msLeft = expiresDate.getTime() - Date.now();
+        daysRemaining = Math.max(0, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
+      }
+
+      const canRenew = Boolean(bot.expires_at) && daysRemaining <= 10;
+
+      let retentionClass = "active";
+      let retentionLabel = `⏳ ${daysRemaining}d left`;
+      if (daysRemaining <= 0) {
+        retentionClass = "expired";
+        retentionLabel = "⚠️ Expired";
+      } else if (daysRemaining <= 10) {
+        retentionClass = daysRemaining <= 7 ? "critical" : "warning";
+        retentionLabel = `${daysRemaining <= 7 ? "⚠️" : "⏱️"} ${daysRemaining}d left`;
+      } else if (daysRemaining <= 21) {
+        retentionClass = "warning";
+        retentionLabel = `⏱️ ${daysRemaining}d left`;
+      }
+      const retentionPill = `<span class="dash-retention-pill ${retentionClass}" title="Retained for 3 months (90 days). Cleaned up automatically after expiration to conserve vector store.">${retentionLabel}</span>`;
+
+      const renewRowHtml = canRenew
+        ? `<div class="dash-card-renew-row">
+             <button type="button" class="btn-renew-pill btn-renew-full" onclick="renewBot('${botId}', '${escapedPersona}')" title="Only ${daysRemaining}d left before removal — extend assistant retention by 3 months (90 days)">
+               🔄 Renew (+3 Mo) &middot; ${daysRemaining <= 0 ? "Expired" : `${daysRemaining}d left`}
+             </button>
+           </div>`
+        : "";
+
       const primaryActionHtml = isDraft
         ? `<button type="button" class="btn-terracotta" onclick="publishBot('${botId}')" style="font-size: 0.82rem; padding: 7px 12px; flex: 1; text-align: center; cursor: pointer;" title="Publish this assistant to the public directory">
              Publish Live &rarr;
@@ -180,6 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <h3 class="dash-card-title" style="margin: 0;">${escapeHtml(persona)}</h3>
                     ${statusBadge}
+                    ${retentionPill}
                   </div>
                   <span class="dash-card-biz" style="display: block; margin-top: 4px;">${escapeHtml(bizName)}</span>
                 </div>
@@ -195,14 +228,17 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <p class="dash-card-summary">${escapeHtml(summary)}</p>
           </div>
-          <div class="dash-card-actions">
-            ${primaryActionHtml}
-            <button type="button" class="btn-forest-ghost" onclick="openEditModalForBot('${botId}')" style="font-size: 0.82rem; padding: 7px 14px; cursor: pointer;">
-              Edit
-            </button>
-            <button type="button" class="btn-lead-pill" onclick="viewBotLeads('${botId}')" style="font-size: 0.82rem; padding: 7px 14px; cursor: pointer;">
-              Leads
-            </button>
+          <div class="dash-card-footer">
+            <div class="dash-card-actions">
+              ${primaryActionHtml}
+              <button type="button" class="btn-forest-ghost" onclick="openEditModalForBot('${botId}')" style="font-size: 0.82rem; padding: 7px 14px; cursor: pointer;">
+                Edit
+              </button>
+              <button type="button" class="btn-lead-pill" onclick="viewBotLeads('${botId}')" style="font-size: 0.82rem; padding: 7px 14px; cursor: pointer;">
+                Leads
+              </button>
+            </div>
+            ${renewRowHtml}
           </div>
         </div>`;
     });
@@ -252,6 +288,37 @@ document.addEventListener("DOMContentLoaded", () => {
         publishBtn.textContent = "Publish Live →";
       }
       showToast("Publish failed: " + err.message, true);
+    }
+  };
+
+  // Retention Renewal (+3 Months)
+  window.renewBot = async function (botId, personaName) {
+    const cardEl = document.getElementById("botCard_" + botId);
+    const renewBtn = cardEl ? cardEl.querySelector(".btn-renew-pill") : null;
+    const originalLabel = renewBtn ? renewBtn.textContent : "🔄 Renew (+3 Mo)";
+    if (renewBtn) {
+      renewBtn.disabled = true;
+      renewBtn.textContent = "Renewing...";
+    }
+    try {
+      const res = await fetch(`/api/business-bot/admin/bots/${botId}/renew`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Failed to renew retention.");
+
+      showToast(`🎉 "${personaName}" renewed! Retained for another 3 months (90 days).`, false);
+      try {
+        sessionStorage.removeItem("docuvortex.admin_bots");
+      } catch (e) {}
+      await loadAdminBots();
+    } catch (err) {
+      if (renewBtn) {
+        renewBtn.disabled = false;
+        renewBtn.textContent = originalLabel;
+      }
+      showToast("Renewal failed: " + err.message, true);
     }
   };
 
@@ -542,31 +609,47 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function showToast(message, isError = false) {
-    let toast = document.getElementById("adminToast");
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.id = "adminToast";
-      toast.style.position = "fixed";
-      toast.style.bottom = "24px";
-      toast.style.right = "24px";
-      toast.style.padding = "12px 20px";
-      toast.style.borderRadius = "10px";
-      toast.style.color = "#FFFFFF";
-      toast.style.fontWeight = "600";
-      toast.style.fontSize = "0.88rem";
-      toast.style.boxShadow = "0 6px 20px rgba(41, 53, 45, 0.2)";
-      toast.style.zIndex = "9999";
-      toast.style.transition = "opacity 0.3s ease, transform 0.3s ease";
-      document.body.appendChild(toast);
+    let stack = document.getElementById("toastStack");
+    if (!stack) {
+      stack = document.createElement("div");
+      stack.id = "toastStack";
+      stack.className = "toast-stack";
+      stack.style.position = "fixed";
+      stack.style.top = "24px";
+      stack.style.right = "24px";
+      stack.style.zIndex = "9999";
+      stack.style.display = "flex";
+      stack.style.flexDirection = "column";
+      stack.style.gap = "10px";
+      document.body.appendChild(stack);
     }
+    const toast = document.createElement("div");
+    toast.className = `toast ${isError ? "toast-error" : "toast-success"}`;
     toast.style.background = isError ? "var(--status-red, #C6534E)" : "var(--forest-charcoal, #29352D)";
-    toast.textContent = message;
-    toast.style.opacity = "1";
-    toast.style.transform = "translateY(0)";
+    toast.style.color = "#FFFFFF";
+    toast.style.padding = "12px 18px";
+    toast.style.borderRadius = "12px";
+    toast.style.fontWeight = "600";
+    toast.style.fontSize = "0.88rem";
+    toast.style.display = "flex";
+    toast.style.alignItems = "center";
+    toast.style.gap = "10px";
+    toast.style.boxShadow = "0 6px 20px rgba(41, 53, 45, 0.22)";
+    toast.style.borderLeft = isError ? "4px solid #C6534E" : "4px solid #398263";
+    toast.style.maxWidth = "420px";
+    toast.style.transition = "opacity 0.3s ease, transform 0.3s ease";
+
+    const icon = isError ? "✕" : "✓";
+    toast.innerHTML = `<span style="font-weight: 800; font-size: 1rem;">${icon}</span> <span>${escapeHtml(message)}</span>`;
+    stack.appendChild(toast);
+
     setTimeout(() => {
       toast.style.opacity = "0";
-      toast.style.transform = "translateY(8px)";
-    }, 3500);
+      toast.style.transform = "translateY(-6px)";
+    }, 3800);
+    setTimeout(() => {
+      toast.remove();
+    }, 4300);
   }
 
   initDashboard();

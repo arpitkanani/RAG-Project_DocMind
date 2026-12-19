@@ -21,6 +21,12 @@ from src.exception import (
 from src.logger import logging
 from src.utils.helpers import aresolve_session_scope, create_session_id, normalize_collection_scope
 from src.utils.query_manager import QueryManager
+from src.utils.ws_manager import (
+    WS_IDLE_TIMEOUT_SECONDS,
+    register_ws_connection,
+    spawn_ws_ping_task,
+    unregister_ws_connection,
+)
 import anyio
 
 router = APIRouter(tags=["WebSocket"])
@@ -72,9 +78,10 @@ async def chat_websocket_endpoint(websocket: WebSocket):
         await websocket.close(code=4401, reason="Unauthorized: Valid API key required")
         return
 
-    await websocket.accept()
-    logging.info("WebSocket connection established for user: %s", user_id)
+    if not await register_ws_connection(websocket):
+        return
 
+    ping_task: Optional[asyncio.Task] = None
     # Active stream reader tasks per session: session_id -> asyncio.Task
     subscribed_tasks: Dict[str, asyncio.Task] = {}
 
@@ -98,8 +105,23 @@ async def chat_websocket_endpoint(websocket: WebSocket):
             subscribed_tasks.pop(session_id, None)
 
     try:
+        await websocket.accept()
+        logging.info("WebSocket connection established for user: %s", user_id)
+        ping_task = spawn_ws_ping_task(websocket)
+
         while True:
-            raw_text = await websocket.receive_text()
+            try:
+                raw_text = await asyncio.wait_for(
+                    websocket.receive_text(),
+                    timeout=WS_IDLE_TIMEOUT_SECONDS,
+                )
+            except asyncio.TimeoutError:
+                logging.info("WebSocket idle timeout (600s) for user %s; closing connection", user_id)
+                try:
+                    await websocket.close(code=1000, reason="Idle session timeout")
+                except Exception:
+                    pass
+                break
             if not raw_text.strip():
                 continue
 
@@ -270,6 +292,9 @@ async def chat_websocket_endpoint(websocket: WebSocket):
     except Exception as exc:
         logging.exception("WebSocket loop error: %s", exc)
     finally:
+        if ping_task:
+            ping_task.cancel()
+        await unregister_ws_connection(websocket)
         # Cancel forwarding tasks without terminating background LangGraph execution
         for t in subscribed_tasks.values():
             t.cancel()

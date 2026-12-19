@@ -1,0 +1,42 @@
+{
+  "timestamp": 1793033889,
+  "total": 3,
+  "passed": 2,
+  "failed": 1,
+  "pass_rate": 0.6667,
+  "results": [
+    {
+      "query_id": "q001",
+      "is_adversarial": false,
+      "status": "FAILED",
+      "faithfulness": 1.0,
+      "correctness": 0.6,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions and the output aligns perfectly with the retrieval context. Great job!",
+      "correctness_reason": "The answer correctly lists attribute\u2011value representation and discrete target output, matching two of the four core points in the expected answer. It omits the required mention of disjunctive descriptions and robustness to noisy data, which are key facts. The extra detail about limited discrete attribute domains is helpful but does not compensate for the missing facts.",
+      "actual_output": "- **Attribute\u2011value representation**: instances are described by a fixed set of attributes and their values.\n\n- **Limited, discrete attribute domains**: each attribute takes on a small number of distinct values (e.g., Hot, Mild, Cold); extensions can handle real\u2011valued attributes.\n\n- **Discrete target output**: the problem\u2019s goal is to assign instances to one of a finite set of class labels (e.g., yes/no).",
+      "errors": null
+    },
+    {
+      "query_id": "q002",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 0.9,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions, indicating perfect faithfulness.",
+      "correctness_reason": "The actual output includes the essential facts: computing information gain for each candidate attribute and selecting the one with the highest gain, which matches the core of the expected answer. It omits the broader context of the greedy top\u2011down construction, branch creation, and recursion, but those details are not required to answer how the attribute is chosen, so no penalty is applied.",
+      "actual_output": "- **Compute information gain** for every candidate attribute on the examples reaching the node (using entropy reduction).\n\n- **Select the attribute with the highest information gain** to test at that node, then exclude it from further use along that path.",
+      "errors": null
+    },
+    {
+      "query_id": "q003",
+      "is_adversarial": false,
+      "status": "PASSED",
+      "faithfulness": 1.0,
+      "correctness": 1.0,
+      "faithfulness_reason": "The score is 1.00 because there are no contradictions to indicate any misalignment between the actual output and the retrieval context. Great job!",
+      "correctness_reason": "The actual output accurately defines entropy using the correct formula (negative sum of p_i log2 p_i) and correctly explains that it represents the minimum number of bits needed on average to encode the class label. It also correctly states that entropy is zero when all examples share the same class and maximal (1 bit) when classes are equally split, which aligns perfectly with the expected output's core factual concepts and conclusions. No key facts are omitted or contradicted.",
+      "actual_output": "- **Definition:** For a set\u202fS, entropy is  \n\\[\n\\text{Entropy}(S)= -\\sum_{i=1}^{c} p_i \\log_2 p_i\n\\]\nwhere\u202fc\u202fis the number of possible target values and\u202f\\(p_i\\)\u202fis the proportion of examples in\u202fS\u202fwith the\u202fi\u2011th value (for a Boolean case, \\(p_+\\) and \\(p_-\\)).\n\n- **What it represents:** It quantifies the minimum number of bits required, on average, to encode the class label of a randomly drawn example from\u202fS; i.e., the impurity of the set\u2014zero when all examples share the same class and maximal (1 bit) when classes are equally split.",
+      "errors": null
+    }
+  ]
+}
