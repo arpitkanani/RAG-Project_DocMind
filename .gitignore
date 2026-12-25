@@ -12,6 +12,11 @@
 *.crt
 .env.docker
 
+myenv
+/myenv
+myenv/
+.myenv/
+.myenv
 # ─── 2. Python Bytecode, Caches & Packaging ───────────────────────────────────
 __pycache__/
 *.py[cod]
